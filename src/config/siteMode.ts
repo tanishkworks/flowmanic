@@ -11,8 +11,16 @@ const envMode = process.env.NEXT_PUBLIC_SITE_MODE;
 
 export const SITE_MODE: SiteMode = envMode === 'agency' ? 'agency' : 'careers';
 
-/** False until the database is connected. Links to accounts stay hidden until then. */
-export const accountsOpen = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+/**
+ * The switch that opens the shop to everyone. While false, visitors see "Orders open soon", and only an address in
+ * ADMIN_EMAILS can order, with Razorpay's test keys and no real money. Turn it on after a full test order has worked:
+ * paid, confirmed by the webhook, delivered in the dashboard.
+ */
+const OPEN = false;
+export const ordersOpen: boolean = OPEN || process.env.NEXT_PUBLIC_ORDERS_OPEN === 'true';
+
+/** Links to accounts stay hidden until the shop is open and the database is connected. */
+export const accountsOpen = Boolean(ordersOpen && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
 export function isCareersMode(): boolean {
   return SITE_MODE === 'careers';

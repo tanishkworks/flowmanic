@@ -25,10 +25,6 @@ export default function DeliveryPage() {
           <ul>
             <li>Free resume check: at once, in your browser.</li>
             <li>Resume rewrite: within {brand.remakeTurnaroundHours} hours of receiving your details.</li>
-            <li>
-              Matched jobs: new links for 30 days after your setup is complete. That means you have set your roles and
-              cities and approved your resume. This plan is not open yet.
-            </li>
           </ul>
 
           <h2>If something is late</h2>

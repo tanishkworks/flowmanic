@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 export async function POST(req: Request) {
   const supabase = await createServerSupabase();
   const admin = createAdminSupabase();
-  if (!supabase || !admin || !isRazorpayConfigured()) {
+  if (!supabase || !admin || !(isRazorpayConfigured() || isRazorpayConfigured(true))) {
     return NextResponse.json({ error: 'Payments are not set up yet.' }, { status: 503 });
   }
   const {

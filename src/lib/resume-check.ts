@@ -15,6 +15,8 @@ export interface ResumeText {
   pages: number | null;
   /** Share of left-hand lines (0 to 1) that have another line beside them. */
   splitRows: number;
+  /** The lines as a person sees them, with side-by-side columns kept apart. Left out for Word files. */
+  lines?: string[];
 }
 
 export type Level = 'fix' | 'look' | 'ok';
@@ -68,6 +70,29 @@ export function splitRowShare(items: TextItem[], pageWidth: number): number {
     if (beside >= 5) best = Math.max(best, beside / lefts.length);
   }
   return best;
+}
+
+/** One string per line of each column, so what stands in the left column cannot hide how a line on the right begins. */
+export function columnLines(items: TextItem[]): string[] {
+  const rows: TextItem[][] = [];
+  for (const it of [...items].filter((i) => i.str.trim()).sort((a, b) => b.y - a.y)) {
+    const row = rows.at(-1);
+    if (row && Math.abs(row[0].y - it.y) <= 3) row.push(it);
+    else rows.push([it]);
+  }
+  return rows.flatMap((row) => {
+    const out: string[] = [];
+    let end = -Infinity;
+    for (const it of row.sort((a, b) => a.x - b.x)) {
+      const last = out.length - 1;
+      const gap = it.x - end;
+      // A bullet mark stays with its text, however far it is pushed in
+      if (last < 0 || (gap >= GAP && !/^\W+$/.test(out[last]))) out.push(it.str);
+      else out[last] += (gap > 1 ? ' ' : '') + it.str;
+      end = it.x + it.width;
+    }
+    return out.map((l) => l.replace(/\s+/g, ' ').trim());
+  });
 }
 
 const HEADINGS: Record<string, RegExp> = {
@@ -129,8 +154,9 @@ export function checkResume(r: ResumeText): Finding[] {
     out.push({ id: 'contact', level: 'ok', title: 'Email and phone number found', detail: 'Both can be read as text.' });
   }
 
+  const seen = r.lines?.join('\n') ?? text;
   const missing = Object.entries(HEADINGS)
-    .filter(([, re]) => !re.test(text))
+    .filter(([, re]) => !re.test(seen) && !re.test(text))
     .map(([name]) => name);
   if (missing.length) {
     out.push({
@@ -153,7 +179,7 @@ export function checkResume(r: ResumeText): Finding[] {
     });
   }
 
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = seen.split('\n').map((l) => l.trim()).filter(Boolean);
   const weak = lines.filter((l) => WEAK.test(l));
   if (weak.length) {
     out.push({
@@ -219,6 +245,7 @@ export async function readResume(file: File): Promise<ResumeText> {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(data);
   const parts: string[] = [];
+  const lines: string[] = [];
   let splitRows = 0;
   for (let n = 1; n <= Math.min(pdf.numPages, 10); n += 1) {
     const page = await pdf.getPage(n);
@@ -239,7 +266,8 @@ export async function readResume(file: File): Promise<ResumeText> {
       if (it.hasEOL && !text.endsWith('\n')) text += '\n';
     }
     splitRows = Math.max(splitRows, splitRowShare(items, width));
+    lines.push(...columnLines(items));
     parts.push(text.trim());
   }
-  return { kind: 'pdf', text: parts.join('\n').trim(), pages: pdf.numPages, splitRows };
+  return { kind: 'pdf', text: parts.join('\n').trim(), pages: pdf.numPages, splitRows, lines };
 }

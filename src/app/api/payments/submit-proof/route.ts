@@ -61,6 +61,8 @@ export async function POST(req: Request) {
       .eq('id', orderId)
       .eq('user_id', user.id)
       .eq('status', 'created')
+      // Razorpay confirms its own payments, so a typed reference must not stand in for one
+      .not('payment_provider', 'like', 'razorpay%')
       .select('id, status, plan_slug, amount_inr, payment_reference, payment_proof_path')
       .maybeSingle();
 

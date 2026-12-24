@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { brand } from '@/config/brand';
+import { brand, formatInr, planMap } from '@/config/brand';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/terms' },
   title: 'Terms of service',
   description: `The terms for using ${brand.name}: what you buy, how it is delivered, and what each side is responsible for.`,
 };
+
+const rewrite = planMap.resume_remake;
 
 export default function TermsPage() {
   const mail = <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a>;
@@ -22,30 +24,34 @@ export default function TermsPage() {
             ({brand.domain}).
           </p>
 
-          <h2>1. What we provide</h2>
+          <h2>1. What we sell</h2>
           <p>
-            We check resumes, rewrite resumes, and offer matched jobs plans. In a matched jobs plan, AI looks for open
-            jobs that fit your roles, cities and experience. Your dashboard
-            gives you the link with your answers ready, and you apply on that site yourself.
+            We sell one service: a resume rewrite for {formatInr(rewrite.priceInr)}. We rewrite the text and layout of your resume and give
+            you a PDF and a Word file, with one round of changes within 7 days. We also have a free resume check, which
+            needs no account.
+          </p>
+          <p>
+            {brand.name} is a document writing service. We are not a recruiter or a placement agency, we do not act for
+            employers, and we do not apply to jobs for you.
           </p>
 
           <h2 id="delivery">2. How and when we deliver</h2>
           <p>
-            Everything is delivered online, in your dashboard. Nothing is shipped and there is no delivery charge. A
-            resume check shows its result at once. A rewrite arrives within {brand.remakeTurnaroundHours} hours of receiving
-            your details. A matched jobs plan runs for 30 days after your setup is complete: your preferences and a resume you have approved. It is not open yet.
+            Everything is delivered online, in your dashboard. Nothing is shipped and there is no delivery charge. The
+            resume check shows its result at once. A rewrite arrives within {brand.remakeTurnaroundHours} hours of
+            receiving your details.
           </p>
 
           <h2>3. No promise of a job</h2>
           <p>
-            We do not guarantee an ATS score at any company, a reply, an interview or a job. Employers decide that. How many matched jobs we find depends on your role, city and experience. The{' '}
-            <Link href="/refund-policy">refund policy</Link> says what happens then.
+            We do not guarantee an ATS score at any company, a reply, an interview or a job. Employers decide that. The{' '}
+            <Link href="/refund-policy">refund policy</Link> says when you get your money back.
           </p>
 
           <h2>4. What we ask of you</h2>
           <p>
-            Your resume and answers must be true, and they must be yours. Read the resume before you approve it, because
-            that exact file goes to employers.
+            Your resume and answers must be true, and they must be yours. Read the finished resume before
+            you use it, because it is what you send to employers.
           </p>
           <p>
             We write only from your resume and the answers you gave. AI can make mistakes, so read what we send you and
@@ -56,32 +62,28 @@ export default function TermsPage() {
             responsible for following them when you apply there.
           </p>
 
-          <h2>5. Replies</h2>
+          <h2>5. What you do with your resume</h2>
           <p>
-            Replies to your applications go to a {brand.name} address made for that application. We save them in your
-            dashboard and forward them to your account email. Check your spam folder and dashboard regularly, since we
-            cannot promise that every forwarded email reaches your inbox.
+            You decide where to send your resume and you send it yourself. {brand.name} does not contact employers for you.
           </p>
 
-          <h2>6. Employers</h2>
+          <h2>6. Prices and payment</h2>
           <p>
-            We use an application address only if the job post gives it or its source is recorded. If you received an
-            application and do not want more, reply and say so, or write to {mail}. We then stop sending to that address
-            for all our customers.
-          </p>
-
-          <h2>7. Prices and payment</h2>
-          <p>
-            Prices are in Indian rupees and you pay once per plan. Payment is by UPI or through Razorpay, depending on
-            what checkout offers. Your plan opens after the payment is confirmed. Cancellation and refunds follow our{' '}
+            Prices are in Indian rupees and you pay once per order. Payment is by UPI or through Razorpay, depending on
+            what checkout offers. Work starts after the payment is confirmed. Cancellation and refunds follow our{' '}
             <Link href="/refund-policy">refund policy</Link>.
           </p>
 
-          <h2>8. When we may stop</h2>
+          <h2>7. When we may stop</h2>
           <p>
-            We may pause or end a plan if the details in it are false, if it is used to send anything other than genuine
-            job applications, if too many emails come back, or if Google asks us to. If we stop for a reason that is not
-            your doing, you can ask for the undelivered share of your fee.
+            We may stop work on an order if the details in it are false or belong to someone else. If we stop for a reason
+            that is not your doing, you can ask for the undelivered share of your fee.
+          </p>
+
+          <h2>8. What may come later</h2>
+          <p>
+            We plan to offer a list of open jobs that fit your resume, with links, so you can apply yourself. It is not
+            open and cannot be bought. If it opens, we will add its terms here first.
           </p>
 
           <h2>9. Contact</h2>

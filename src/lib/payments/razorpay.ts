@@ -16,9 +16,22 @@ import type {
  */
 const API = 'https://api.razorpay.com/v1';
 
-/** All three are needed. Without the webhook secret, refunds and closed browser tabs would go unnoticed. */
-export function isRazorpayConfigured(): boolean {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET);
+/** How an order remembers which keys it was made with. A test order can never count as a real one. */
+export const RAZORPAY = 'razorpay';
+export const RAZORPAY_TEST = 'razorpay_test';
+const isRazorpay = (provider: string) => provider === RAZORPAY || provider === RAZORPAY_TEST;
+
+function keys(test: boolean): { id: string; secret: string } | null {
+  const id = (test ? process.env.RAZORPAY_TEST_KEY_ID : process.env.RAZORPAY_KEY_ID)?.trim() ?? '';
+  const secret = (test ? process.env.RAZORPAY_TEST_KEY_SECRET : process.env.RAZORPAY_KEY_SECRET)?.trim() ?? '';
+  // Keys pasted into the wrong box: test keys in the real shop would hand out orders for free
+  if (!secret || !id.startsWith(test ? 'rzp_test_' : 'rzp_live_')) return null;
+  return { id, secret };
+}
+
+/** Both keys and the webhook secret are needed. Without the secret, refunds and closed browser tabs would go unnoticed. */
+export function isRazorpayConfigured(test = false): boolean {
+  return Boolean(keys(test) && process.env.RAZORPAY_WEBHOOK_SECRET);
 }
 
 /** True when `signature` is the hex HMAC-SHA256 of `message`. Takes the same time whether it matches or not. */
@@ -39,8 +52,9 @@ export interface RazorpayPayment {
   refund_status?: string | null;
 }
 
-async function api<T>(path: string, init: RequestInit, fetchFn: typeof fetch): Promise<T> {
-  const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString('base64');
+async function api<T>(path: string, init: RequestInit, fetchFn: typeof fetch, test: boolean): Promise<T> {
+  const k = keys(test);
+  const auth = Buffer.from(`${k?.id}:${k?.secret}`).toString('base64');
   const res = await fetchFn(`${API}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
@@ -57,7 +71,9 @@ export async function createRazorpayCheckout(
   input: CreateCheckoutSessionInput,
   fetchFn: typeof fetch = fetch,
 ): Promise<CreateCheckoutSessionResult> {
-  if (!isRazorpayConfigured()) throw new Error('Payments are not open yet. Please check back soon.');
+  const test = Boolean(input.test);
+  const key = keys(test);
+  if (!key || !isRazorpayConfigured(test)) throw new Error('Payments are not open yet. Please check back soon.');
   const amountPaise = Math.round(input.amountInr * 100);
 
   let providerOrderId = input.providerOrderId || '';
@@ -75,6 +91,7 @@ export async function createRazorpayCheckout(
           }),
         },
         fetchFn,
+        test,
       );
       if (!created.id || created.amount !== amountPaise || created.currency !== 'INR') {
         throw new Error('Razorpay returned an order that does not match ours');
@@ -88,11 +105,11 @@ export async function createRazorpayCheckout(
 
   return {
     mode: 'razorpay',
-    provider: 'razorpay',
+    provider: test ? RAZORPAY_TEST : RAZORPAY,
     orderId: input.orderId,
     providerOrderId,
     razorpay: {
-      keyId: process.env.RAZORPAY_KEY_ID as string,
+      keyId: key.id,
       orderId: providerOrderId,
       amountPaise,
       currency: 'INR',
@@ -100,21 +117,23 @@ export async function createRazorpayCheckout(
       description: input.planName,
       prefill: { name: input.userName || '', email: input.userEmail, contact: input.userWhatsapp || '' },
     },
-    message: 'Pay by UPI, card or net banking in the Razorpay window. Your order is confirmed as soon as the payment goes through.',
+    message: test
+      ? 'Test order: only the team sees this and no real money moves.'
+      : 'Pay by UPI, card or net banking in the Razorpay window. Your order is confirmed as soon as the payment goes through.',
   };
 }
 
 /** Stores the Razorpay order on our order. False means another tab stored one first. */
-export async function saveProviderOrder(admin: SupabaseClient, orderId: string, providerOrderId: string): Promise<boolean> {
+export async function saveProviderOrder(admin: SupabaseClient, orderId: string, providerOrderId: string, provider = RAZORPAY): Promise<boolean> {
   const save = () =>
     admin
       .from('orders')
-      .update({ provider_order_id: providerOrderId, payment_provider: 'razorpay' })
+      .update({ provider_order_id: providerOrderId, payment_provider: provider })
       .eq('id', orderId)
       .eq('status', 'created');
   // Two plain updates, because the database API mishandles an "or" filter on an update.
   // The second covers an order that was started while another payment mode was on.
-  for (const query of [save().is('provider_order_id', null), save().neq('payment_provider', 'razorpay')]) {
+  for (const query of [save().is('provider_order_id', null), save().neq('payment_provider', provider)]) {
     const { data, error } = await query.select('id');
     if (error) throw new Error('We could not start the payment. No money was taken. Please try again in a minute.');
     if (data?.length) return true;
@@ -201,9 +220,10 @@ export async function confirmRazorpayPayment(
     .maybeSingle();
   if (error) return refuse(500, 'We could not check your payment yet. Your order will update by itself if the payment went through.');
   const order = data as OrderRow | null;
-  if (!order || order.payment_provider !== 'razorpay' || !order.provider_order_id) return refuse(404, 'Order not found.');
+  if (!order || !isRazorpay(order.payment_provider) || !order.provider_order_id) return refuse(404, 'Order not found.');
 
-  if (!hmacMatches(`${order.provider_order_id}|${input.paymentId}`, input.signature, process.env.RAZORPAY_KEY_SECRET)) {
+  const test = order.payment_provider === RAZORPAY_TEST;
+  if (!hmacMatches(`${order.provider_order_id}|${input.paymentId}`, input.signature, keys(test)?.secret)) {
     return refuse(400, 'We could not confirm this payment. Please email us if money left your account.');
   }
   if (order.status === 'paid') return { httpStatus: 200, body: { ok: true, status: 'paid' } };
@@ -211,7 +231,7 @@ export async function confirmRazorpayPayment(
 
   let payment: RazorpayPayment;
   try {
-    payment = await api<RazorpayPayment>(`/payments/${input.paymentId}`, { method: 'GET' }, deps.fetchFn ?? fetch);
+    payment = await api<RazorpayPayment>(`/payments/${input.paymentId}`, { method: 'GET' }, deps.fetchFn ?? fetch, test);
   } catch (err) {
     console.error('[razorpay] payment not checked:', err instanceof Error ? err.message : 'unknown error');
     return { httpStatus: 202, body: { ok: true, status: 'confirming' } };

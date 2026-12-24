@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { brand, planMap } from '@/config/brand';
+import { ordersOpen } from '@/config/siteMode';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { isRazorpayConfigured, razorpayAdapter } from './razorpay';
 import type {
@@ -28,10 +29,11 @@ export function getActivePaymentMode(): PaymentMode {
 }
 
 /** False until real payment details are configured, so checkout never sends money to a placeholder. */
-export function isPaymentConfigured(hostedCheckoutUrl?: string | null): boolean {
+export function isPaymentConfigured(hostedCheckoutUrl?: string | null, test = false): boolean {
   const mode = getActivePaymentMode();
   // Razorpay never falls back to UPI, so a half-finished setup stays closed
-  if (mode === 'razorpay') return isRazorpayConfigured();
+  if (mode === 'razorpay') return isRazorpayConfigured(test);
+  if (test) return false;
   // Without the webhook secret a payment could never be confirmed
   const confirms = Boolean(process.env.PAYMENT_WEBHOOK_SECRET);
   if (mode === 'gateway_api' && confirms && process.env.PAYMENT_GATEWAY_BASE_URL && process.env.PAYMENT_GATEWAY_API_KEY) return true;
@@ -41,7 +43,15 @@ export function isPaymentConfigured(hostedCheckoutUrl?: string | null): boolean 
 
 /** True when a customer can really order the rewrite now: an order can be saved and paid. */
 export function isCheckoutOpen(): boolean {
-  return isSupabaseAdminConfigured() && isPaymentConfigured(planMap.resume_remake.checkoutUrl);
+  return ordersOpen && isSupabaseAdminConfigured() && isPaymentConfigured(planMap.resume_remake.checkoutUrl);
+}
+
+/** What this person may do at checkout: pay for real, place a test order (team only, before opening), or nothing. */
+export function checkoutFor(email: string | null | undefined, hostedCheckoutUrl?: string | null): 'live' | 'test' | null {
+  if (!isSupabaseAdminConfigured()) return null;
+  if (ordersOpen) return isPaymentConfigured(hostedCheckoutUrl) ? 'live' : null;
+  const team = Boolean(email && brand.adminEmails.includes(email.toLowerCase()));
+  return team && isPaymentConfigured(null, true) ? 'test' : null;
 }
 
 function buildUpiDeepLink(params: { upiId: string; payeeName: string; amountInr: number; note: string }): string {

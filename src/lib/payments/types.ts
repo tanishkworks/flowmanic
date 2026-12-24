@@ -15,6 +15,8 @@ export interface CreateCheckoutSessionInput {
   hostedCheckoutUrl?: string | null;
   intakeData?: IntakeData;
   returnUrl: string;
+  /** Use Razorpay's test keys: no real money moves. */
+  test?: boolean;
   /** Set when this order already has one at the gateway, so coming back to pay does not create a second. */
   providerOrderId?: string | null;
 }

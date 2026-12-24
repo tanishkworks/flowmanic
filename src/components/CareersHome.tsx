@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SheetTilt from '@/components/SheetTilt';
 import Film from '@/components/film/Film';
 import { applicationsOpen, brand, careersFaqs, formatInr, isPlanOpen, planMap, plans, trackerPreviewRows, type PlanConfig } from '@/config/brand';
 
@@ -62,6 +63,7 @@ function PlanSheet({ plan, checkoutOpen }: PlanProps) {
 export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: CareersHomeProps) {
   return (
     <div className="home">
+      <SheetTilt />
       <Film>
         <div className="beat">
           <div className="beat-copy">

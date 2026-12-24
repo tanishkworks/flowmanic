@@ -41,7 +41,7 @@ export async function handlePaymentWebhook(req: Request, deps: WebhookDeps): Pro
 
   const { data: order, error: findErr } = await admin
     .from('orders')
-    .select('id, amount_inr, currency, status, provider_payment_id')
+    .select('id, amount_inr, currency, status, provider_payment_id, payment_provider')
     .eq(column as string, value)
     .maybeSingle();
   if (findErr) return reply({ error: 'Could not read the order.' }, 500);
@@ -75,7 +75,7 @@ export async function handlePaymentWebhook(req: Request, deps: WebhookDeps): Pro
     );
     if (!res.ok) return reply({ error: res.error || 'Failed to fulfill order.' }, 500);
     if (order.status !== 'paid') {
-      notify(`Order paid: ₹${order.amount_inr}`, [`Order: ${orderId}`, 'Open /admin to follow the work.']);
+      notify(`${order.payment_provider === 'razorpay_test' ? 'Test order' : 'Order'} paid: ₹${order.amount_inr}`, [`Order: ${orderId}`, 'Open /admin to follow the work.']);
     }
     return reply({ ok: true, status: 'paid', order_id: orderId });
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkResume, matchJobPost, splitRowShare, type ResumeText } from '../src/lib/resume-check';
+import { checkResume, columnLines, matchJobPost, splitRowShare, type ResumeText } from '../src/lib/resume-check';
 
 const good = `Asha Rao\nasha@example.com | +91 98765 43210\nEducation\nB.Tech, 2026\nSkills\nJava, SQL\nProjects\n` +
   Array.from({ length: 5 }, (_, i) => `• Built module ${i} that handled ${i + 2} user requests a second in the college project`).join('\n');
@@ -41,4 +41,20 @@ test('two columns that do not share baselines are found', () => {
 test('a normal one-column page is not flagged', () => {
   const items = Array.from({ length: 30 }, (_, i) => ({ str: 'x', x: 40, y: i * 14, width: i % 5 ? 420 : 70 }));
   assert.equal(splitRowShare(items, 595), 0);
+});
+
+test('a left column does not hide weak wording or headings on the right', () => {
+  const at = (str: string, x: number, y: number) => ({ str, x, y, width: str.length * 5 });
+  const items = [
+    at('SKILLS', 40, 700), at('EXPERIENCE', 230, 700),
+    at('Java', 40, 685), at('Worked on backend APIs', 230, 685),
+    at('SQL', 40, 670), at('\u2022', 230, 670), at('Helped the team', 262, 670), at('test', 340, 670),
+    at('Python', 40, 655), at('EDUCATION', 230, 655),
+  ];
+  const lines = columnLines(items);
+  assert.deepEqual(lines, ['SKILLS', 'EXPERIENCE', 'Java', 'Worked on backend APIs', 'SQL', '\u2022 Helped the team test', 'Python', 'EDUCATION']);
+  const text = `asha@mail.in 9876543210 SKILLS EXPERIENCE\nJava Worked on backend APIs\nSQL Helped the team test\nPython EDUCATION\n${'word '.repeat(40)}`;
+  const found = checkResume({ kind: 'pdf', text, pages: 1, splitRows: 0.8, lines });
+  assert.match(found.find((f) => f.id === 'weak')?.title ?? '', /^2 lines/);
+  assert.equal(found.find((f) => f.id === 'headings')?.level, 'ok');
 });

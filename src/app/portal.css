@@ -95,7 +95,7 @@
 
 /* ---------- customers without an applying plan ---------- */
 .careers .pt .dash-kpis { display: flex; flex-wrap: wrap; gap: 18px 40px; margin-bottom: 28px; }
-.careers .pt .kpi-card { background: none; border: 0 !important; padding: 0; gap: 6px; align-items: flex-start; }
+.careers .pt .kpi-card { background: none; box-shadow: none; border: 0 !important; padding: 0; gap: 6px; align-items: flex-start; }
 .careers .pt .kpi-card small { color: var(--body); }
 .careers .pt .kpi-card strong { font-size: 27px; }
 .careers .pt .kpi-card .progress-track { background: #fff; width: 200px; }

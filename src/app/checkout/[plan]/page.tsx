@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CheckoutClient from '@/components/CheckoutClient';
 import { brand, planMap, type PlanSlug } from '@/config/brand';
-import { getPaymentAdapter, isPaymentConfigured } from '@/lib/payments/adapter';
+import { checkoutFor, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
-import { saveProviderOrder } from '@/lib/payments/razorpay';
+import { RAZORPAY, RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
-import { createAdminSupabase, createServerSupabase, isSupabaseAdminConfigured } from '@/lib/supabase/server';
+import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 import type { OrderRow } from '@/lib/supabase/types';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +37,10 @@ async function loadUnpaidOrder(
 
   const { data: planRow } = await supabase.from('plans').select('checkout_url').eq('slug', planSlug).maybeSingle();
   const hostedCheckoutUrl = planRow?.checkout_url ?? planMap[planSlug].checkoutUrl ?? null;
-  if (!isSupabaseAdminConfigured() || !isPaymentConfigured(hostedCheckoutUrl)) return null;
+  const open = checkoutFor(user.email, hostedCheckoutUrl);
+  if (!open) return null;
+  const test = open === 'test';
+  const provider = test ? RAZORPAY_TEST : RAZORPAY;
 
   const adapter = getPaymentAdapter();
   const session = (providerOrderId?: string | null) =>
@@ -54,19 +57,20 @@ async function loadUnpaidOrder(
       hostedCheckoutUrl,
       returnUrl: `${brand.url.replace(/\/$/, '')}/dashboard?order=${order.id}`,
       providerOrderId,
+      test,
     });
 
   if (adapter.mode !== 'razorpay') return { orderId: order.id, checkout: await session() };
 
   // Reuse the stored Razorpay order. A second one could be paid twice.
-  if (order.payment_provider === 'razorpay' && order.provider_order_id) {
+  if (order.payment_provider === provider && order.provider_order_id) {
     return { orderId: order.id, checkout: await session(order.provider_order_id) };
   }
   const admin = createAdminSupabase();
   if (!admin) return null;
   try {
     const checkout = await session();
-    if (await saveProviderOrder(admin, order.id, checkout.providerOrderId as string)) return { orderId: order.id, checkout };
+    if (await saveProviderOrder(admin, order.id, checkout.providerOrderId as string, provider)) return { orderId: order.id, checkout };
     // Another tab stored one first, so use that
     const { data: now } = await admin.from('orders').select('provider_order_id, status').eq('id', order.id).maybeSingle();
     if (now?.status !== 'created' || !now.provider_order_id) return null;
@@ -102,7 +106,8 @@ export default async function CheckoutPage({
     ? await supabase.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle()
     : { data: null };
   // Without the server key an order cannot be saved, so the page stays closed
-  const paymentsOpen = isSupabaseAdminConfigured() && isPaymentConfigured(planRow?.checkout_url ?? plan.checkoutUrl);
+  const { data: auth } = supabase ? await supabase.auth.getUser() : { data: null };
+  const paymentsOpen = checkoutFor(auth?.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
 
   return (
     <div className="portal-page">

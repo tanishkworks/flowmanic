@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { BOXES, CARDS, FLOOR, LIGHT, MATCHES, look, places, shadowBox, type Box, type Place } from './scene';
+import { BOXES, CARDS, FLOOR, LIGHT, MATCHES, hold, look, places, shadowBox, under, type Box, type Hold, type Place } from './scene';
 
 /** Settled moments, one per step. Visitors who asked for less motion jump between these. */
 const REST = [0, 1.4, 2.24, 3.45, 5];
@@ -39,7 +39,7 @@ const thing = (of: string, sprite: string, box: Box, soft?: string): Layer[] => 
 
 /** Bottom to top does not matter here: `o` in scene.ts decides. */
 const LAYERS: Layer[] = [
-  ...thing('old', 'old', BOXES.old),
+  ...thing('old', 'old', BOXES.old, 'soft'),
   ...thing('slip', 'slip', BOXES.slip, 'soft'),
   ...thing('new', 'new', BOXES.new, 'soft'),
   ...thing('hero', 'hero', BOXES.hero, 'soft'),
@@ -96,6 +96,11 @@ export default function Film({ children }: { children: ReactNode }) {
     let height = 0;
     let unit = 1;
     let starts: number[] = [];
+    // The mouse: where it is on the stage, how far the view leans to it, and which papers it holds
+    let mouse: { x: number; y: number } | null = null;
+    let lean = [0, 0];
+    let then = 0;
+    const holds: Record<string, Hold> = {};
 
     const resize = () => {
       width = stage.clientWidth;
@@ -141,8 +146,9 @@ export default function Film({ children }: { children: ReactNode }) {
 
     const draw = (s: number) => {
       const p = less ? REST[Math.min(4, Math.round(s))] : story(s, Boolean(narrow));
-      const view = look(p, Boolean(narrow), width, height);
+      const view = look(p, Boolean(narrow), width, height, lean);
       const now = places(p, Boolean(narrow));
+      hold(now, p, holds);
       nodes.forEach((node, i) => {
         if (!i) {
           node.style.transform = view.project(floor, { x: 0, y: 0, z: 0, r: 0, o: 0 }, unit);
@@ -182,18 +188,55 @@ export default function Film({ children }: { children: ReactNode }) {
       drawn = s;
     };
 
-    const tick = () => {
+    /** One step towards the mouse. True while anything is still on its way. */
+    const follow = (now: number): boolean => {
+      const step = 1 - Math.exp(-Math.min(50, now - then) / 120);
+      then = now;
+      const p = story(at, Boolean(narrow));
+      const hit = mouse ? under(places(p, Boolean(narrow)), p, ...look(p, Boolean(narrow), width, height, lean).desk(mouse.x, mouse.y)) : null;
+      if (hit) holds[hit.id] ??= { a: 0, u: hit.u, v: hit.v };
+      let moving = false;
+      const near = (from: number, to: number) => {
+        if (Math.abs(to - from) < 0.002) return to;
+        moving = true;
+        return from + (to - from) * step;
+      };
+      lean = [near(lean[0], mouse ? (2 * mouse.x) / width - 1 : 0), near(lean[1], mouse ? 1 - (2 * mouse.y) / height : 0)];
+      for (const id in holds) {
+        const h = holds[id];
+        const on = hit?.id === id;
+        h.a = near(h.a, on ? 1 : 0);
+        if (on) [h.u, h.v] = [near(h.u, hit.u), near(h.v, hit.v)];
+        else if (h.a === 0) delete holds[id];
+      }
+      return moving;
+    };
+
+    const tick = (now: number) => {
       raf = 0;
       if (stopped) return;
       const target = scrolled();
       // A finger already moves the page smoothly; this only rounds off the last bit of a wheel or a jump
       const gap = target - at;
       at = less || at < 0 || Math.abs(gap) < 0.0004 ? target : at + gap * (byTouch ? 0.5 : 0.35);
-      if (at !== drawn) draw(at);
-      if (at !== target) raf = requestAnimationFrame(tick);
+      const moving = !less && !byTouch && follow(now);
+      if (at !== drawn || moving) draw(at);
+      if (at !== target || moving) raf = requestAnimationFrame(tick);
     };
     const wake = () => {
       if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const point = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const box = stage.getBoundingClientRect();
+      const inside = e.clientY >= box.top && e.clientY <= box.bottom;
+      if (!inside && !mouse) return;
+      mouse = inside ? { x: e.clientX - box.left, y: e.clientY - box.top } : null;
+      wake();
+    };
+    const gone = () => {
+      mouse = null;
+      wake();
     };
     const onResize = () => {
       resize();
@@ -216,6 +259,10 @@ export default function Film({ children }: { children: ReactNode }) {
       () => undefined,
     );
     window.addEventListener('scroll', wake, { passive: true });
+    if (!less && !byTouch) {
+      window.addEventListener('pointermove', point, { passive: true });
+      document.documentElement.addEventListener('pointerleave', gone);
+    }
     const watch = new ResizeObserver(onResize);
     watch.observe(stage);
     watch.observe(el);
@@ -224,6 +271,8 @@ export default function Film({ children }: { children: ReactNode }) {
       cancelAnimationFrame(raf);
       watch.disconnect();
       window.removeEventListener('scroll', wake);
+      window.removeEventListener('pointermove', point);
+      document.documentElement.removeEventListener('pointerleave', gone);
       setReady(false);
     };
   }, [narrow]);

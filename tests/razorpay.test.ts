@@ -3,7 +3,12 @@ import crypto, { randomUUID } from 'node:crypto';
 import { beforeEach, test } from 'node:test';
 import { fakeSupabase } from './fake-supabase';
 
-process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
+process.env.RAZORPAY_KEY_ID = 'rzp_live_key';
+process.env.RAZORPAY_TEST_KEY_ID = 'rzp_test_key';
+process.env.RAZORPAY_TEST_KEY_SECRET = 'test-secret';
+process.env.ADMIN_EMAILS = 'Boss@T.test';
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.test';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'x';
 process.env.RAZORPAY_KEY_SECRET = 'key-secret';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'hook-secret';
 
@@ -225,4 +230,35 @@ test('the older gateway webhook still works', async () => {
   assert.equal(s.order().status, 'paid');
   await send('payment.refunded', 399);
   assert.equal(s.order().status, 'refunded');
+});
+
+test('before opening, only the team can order, with test keys', async () => {
+  const { checkoutFor, isCheckoutOpen, createRazorpayCheckout } = await load();
+  assert.equal(isCheckoutOpen(), false);
+  assert.equal(checkoutFor('someone@t.test'), null);
+  assert.equal(checkoutFor(undefined), null);
+  assert.equal(checkoutFor('boss@t.test'), 'test');
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const input = { orderId: randomUUID(), planSlug: 'resume_remake', planName: 'Resume rewrite', amountInr: 499, currency: 'INR', userId: USER, userEmail: 'boss@t.test', returnUrl: '', test: true } as const;
+  const out = await createRazorpayCheckout(input, apiReturning({ id: RZP, amount: 49900, currency: 'INR' }, 200, calls));
+  assert.equal(out.razorpay?.keyId, 'rzp_test_key');
+  assert.equal(out.provider, 'razorpay_test');
+  assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, `Basic ${Buffer.from('rzp_test_key:test-secret').toString('base64')}`);
+});
+
+test('test keys can never pay for a real order, and live keys never for a test one', async () => {
+  const real = setup();
+  assert.equal((await confirm(real, { signature: hmac(`${RZP}|${PAY}`, 'test-secret') })).httpStatus, 400);
+  assert.equal(real.order().status, 'created');
+  const trial = setup({ payment_provider: 'razorpay_test' });
+  assert.equal((await confirm(trial)).httpStatus, 400);
+  assert.equal((await confirm(trial, { signature: hmac(`${RZP}|${PAY}`, 'test-secret') })).body.status, 'paid');
+});
+
+test('keys in the wrong box keep the shop closed', async () => {
+  const { isRazorpayConfigured } = await load();
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
+  assert.equal(isRazorpayConfigured(), false);
+  process.env.RAZORPAY_KEY_ID = 'rzp_live_key';
+  assert.equal(isRazorpayConfigured(), true);
 });

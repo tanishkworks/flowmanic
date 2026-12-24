@@ -38,8 +38,9 @@ function CareersAbout() {
         </h1>
         <div className="prose-block">
           <p>
-            {brand.name} helps people in India with 0 to 2 years of experience apply for jobs. We rewrite your resume so
-            hiring software can read it, so you can apply with a file that says what you did. Next we are building a way to find the open jobs that fit you.
+            {brand.name} rewrites resumes for people in India with 0 to 2 years of experience, so hiring software can read
+            the file and it says what you did. We are not a recruiter or a placement agency. Later we plan to add a list
+            of open jobs that fit your resume; that part is not open.
           </p>
 
           <h2>How it works</h2>

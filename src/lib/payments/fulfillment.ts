@@ -64,7 +64,7 @@ export async function markOrderPaidAndCreateFulfillment(
       if (now?.status !== 'paid') return { ok: false, error: 'The order changed while it was being confirmed.' };
     } else {
       // Counts sales. Only the plan name goes out, nothing about the customer.
-      await track('order_paid', { plan: String(order.plan_slug) }).catch(() => undefined);
+      if (order.payment_provider !== 'razorpay_test') await track('order_paid', { plan: String(order.plan_slug) }).catch(() => undefined);
     }
   }
 

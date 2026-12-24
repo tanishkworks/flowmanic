@@ -183,6 +183,83 @@ export function places(p: number, narrow: boolean): Places {
   return out;
 }
 
+// --- the cursor: the paper under it is picked up a little and leans to where the cursor is
+
+/** How far a paper is picked up (0 to 1) and where on it the cursor is (-1 to 1 each way). */
+export interface Hold {
+  a: number;
+  u: number;
+  v: number;
+}
+type Grip = { half: readonly [number, number]; lift: number; lean: readonly [number, number]; free: (p: number) => number };
+const SHEET = { half: [W / 2, H / 2], lift: 0.3, lean: [0.1, 0.1] } as const;
+/** What can be picked up, and when: never while it is flying. */
+export const GRIPS: Record<string, Grip> = {
+  hero: { ...SHEET, free: (p) => 1 - seg(p, 0.52, 0.66) },
+  old: { ...SHEET, free: (p) => seg(p, 0.86, 1.02) * (1 - seg(p, 1.88, 2.02)) },
+  new: { ...SHEET, free: (p) => (p < 3 ? seg(p, 1.9, 2.04) * (1 - seg(p, 2.42, 2.54)) : seg(p, 4.28, 4.48)) },
+  slip: { half: [0.56, 0.9625], lift: 0.25, lean: [0.14, 0.12], free: (p) => seg(p, 1.02, 1.14) * (1 - seg(p, 1.48, 1.58)) },
+  pen: { half: [0.17, 1.45], lift: 0.14, lean: [0, 0.05], free: (p) => (p < 3 ? 1 - seg(p, 0.45, 0.58) : seg(p, 4.62, 4.74)) },
+};
+for (let k = 0; k < CARDS; k++) {
+  const free = (p: number) => seg(p, 2.7 + 0.024 * k, 2.82 + 0.024 * k) * (1 - seg(p, 3.48, 3.56));
+  GRIPS[`card${k}`] = { half: [0.5, 0.36], lift: 0.2, lean: [0.2, 0.2], free };
+}
+
+/** The topmost loose paper at a point on the desk, or null. Judged where it lies, so picking it up cannot make it flicker. */
+export function under(all: Places, p: number, x: number, y: number): { id: string; u: number; v: number } | null {
+  let best: { id: string; u: number; v: number } | null = null;
+  let order = -1;
+  for (const id in GRIPS) {
+    const at = all[id];
+    if (!at || at.o <= order || GRIPS[id].free(p) < 0.3) continue;
+    const [lx, ly] = turned(x - at.x, y - at.y, -at.r);
+    const u = lx / (GRIPS[id].half[0] * (at.s ?? 1));
+    const v = ly / (GRIPS[id].half[1] * (at.s ?? 1));
+    if (Math.abs(u) > 1 || Math.abs(v) > 1) continue;
+    best = { id, u, v };
+    order = at.o;
+  }
+  return best;
+}
+
+/** Moves every held paper, and whatever lies on or is clipped to it. */
+export function hold(all: Places, p: number, holds: Record<string, Hold>): void {
+  for (const id in holds) {
+    const at = all[id];
+    const { a, u, v } = holds[id];
+    const g = GRIPS[id];
+    const w = at ? a * g.free(p) : 0;
+    if (!at || w < 0.001) continue;
+    const { x, y, r } = at;
+    const [ry, rx] = [g.lean[0] * u * w, -g.lean[1] * v * w];
+    const lift = g.lift * w;
+    const carry = (child: string, part = 1, lying = true) => {
+      const c = all[child];
+      if (!c || part <= 0) return;
+      const [lx, ly] = turned(c.x - x, c.y - y, -r);
+      const up = (lift - lx * ry + ly * rx) * part;
+      const way = cos(c.r - r);
+      c.z += up;
+      // Its shadow falls on the paper it lies on, which came up too
+      if (lying) c.rest = (c.rest ?? 0) + up;
+      c.rx = (c.rx ?? 0) + rx * way * part;
+      c.ry = (c.ry ?? 0) + ry * way * part;
+    };
+    if (id === 'hero') {
+      carry('old', 1 - seg(p, 0.5, 0.6), false);
+      carry('clip', 1 - seg(p, 0.42, 0.5));
+    } else if (id === 'old') ['flag0', 'flag1'].forEach((c) => carry(c));
+    else if (id === 'new' && p > 3) ['card0', 'mark0', 'clip'].forEach((c) => carry(c));
+    else if (id.startsWith('card')) carry(id.replace('card', 'mark'));
+    at.z += lift;
+    // A card that lies face down is seen from its back
+    at.rx = (at.rx ?? 0) + rx * Math.sign(cos(at.ry ?? 0));
+    at.ry = (at.ry ?? 0) + ry;
+    if (at.o === 16) at.o = 17;
+  }
+}
+
 // --- the camera: slow, always moving a little. [p, y, z, x, looks at y, shift across, shift down]
 type Key = readonly [number, number, number, number, number, number, number];
 const WIDE: readonly Key[] = [
@@ -214,15 +291,19 @@ export interface View {
   /** Pixels per unit at a typical distance: the size at which pictures are laid out. */
   unit: number;
   project: (box: Box, at: Place, ppu: number) => string;
+  /** The point on the desk behind a point on the screen. */
+  desk: (x: number, y: number) => [number, number];
 }
 
-/** What the camera sees at moment p on a screen of this size. */
-export function look(p: number, narrow: boolean, width: number, height: number): View {
+/** What the camera sees at moment p on a screen of this size. `lean` moves the viewer's head, -1 to 1 each way. */
+export function look(p: number, narrow: boolean, width: number, height: number, lean = [0, 0]): View {
   const keys = narrow ? NARROW : WIDE;
   let i = 0;
   while (i < keys.length - 2 && p > keys[i + 1][0]) i++;
   const t = ease((p - keys[i][0]) / (keys[i + 1][0] - keys[i][0]));
-  const [, cy, cz, cx, ty, sx, sy] = keys[i].map((v, k) => lerp(v, keys[i + 1][k], t));
+  const [, y0, cz, x0, ty, sx, sy] = keys[i].map((v, k) => lerp(v, keys[i + 1][k], t));
+  const cx = x0 + lean[0] * 0.32;
+  const cy = y0 + lean[1] * 0.4;
   // The scene is framed for one shape of screen and fills any other, cut at the sides that matter least
   const aspect = narrow ? 720 / 1558 : 1.6;
   const cover = Math.max(height, width / aspect);
@@ -251,6 +332,12 @@ export function look(p: number, narrow: boolean, width: number, height: number):
   };
   return {
     unit: K / (narrow ? 15 : 9.3),
+    desk(px, py) {
+      const a = (px - midX) / K;
+      const b = (midY - py) / K;
+      const [dx, dy, dz] = [0, 1, 2].map((k) => f[k] + r[k] * a + u[k] * b);
+      return [cx - (dx * cz) / dz, cy - (dy * cz) / dz];
+    },
     project(box, at, ppu) {
       const { x, y, z, r: rz, rx = 0, ry = 0, s = 1 } = at;
       const [cr, sr, cX, sX, cY, sY] = [cos(rz), sin(rz), cos(rx), sin(rx), cos(ry), sin(ry)];

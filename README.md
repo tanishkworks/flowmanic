@@ -82,8 +82,8 @@ Do these in order. "Settings" below means the environment variables of your host
 | About us | Missing. It is needed when you change your website later, so add one. |
 
 - They also ask for a sample invoice, and for a test login if customers must sign in to pay. Here they must, so make an account for the reviewer.
-- Create the keys. Start with test keys and make one test payment.
-- Add a webhook to `https://YOUR-SITE/api/payments/razorpay/webhook` with the events `order.paid`, `payment.captured` and `refund.processed`. Make up a long password, type it in as the webhook secret and save the same one as `RAZORPAY_WEBHOOK_SECRET`.
+- Create test keys and live keys, and put both in the settings. While `ordersOpen` in `src/config/siteMode.ts` is false, visitors cannot order, and an address in `ADMIN_EMAILS` can place a test order with the test keys. Set it to true once a test order was paid, confirmed and delivered.
+- Add a webhook, once in Test Mode and once in Live Mode, to `https://YOUR-SITE/api/payments/razorpay/webhook` with the events `order.paid`, `payment.captured` and `refund.processed`. Make up a long password, type it in as the webhook secret and save the same one as `RAZORPAY_WEBHOOK_SECRET`. Use the same password for both webhooks.
 - Leave payment capture on "Automatic", which is the default.
 - Set `PAYMENT_PROVIDER=razorpay`. Until Razorpay approves you, keep `upi_verified` with your own UPI ID in `NEXT_PUBLIC_UPI_ID`, and approve each payment in `/admin`.
 

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { brand, isPlanOpen, planMap } from '@/config/brand';
-import { getPaymentAdapter, isPaymentConfigured } from '@/lib/payments/adapter';
+import { checkoutFor, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
-import { saveProviderOrder } from '@/lib/payments/razorpay';
+import { RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 import type { IntakeData, PlanSlug } from '@/lib/supabase/types';
 
@@ -75,7 +75,8 @@ export async function POST(req: Request) {
     const planName = planRow?.name ?? fallbackPlan.name;
     const hostedCheckoutUrl = planRow?.checkout_url ?? fallbackPlan.checkoutUrl ?? null;
 
-    if (!isPaymentConfigured(hostedCheckoutUrl)) {
+    const open = checkoutFor(user.email, hostedCheckoutUrl);
+    if (!open) {
       return NextResponse.json({ error: 'Payments are not open yet. Please check back soon.' }, { status: 503 });
     }
 
@@ -146,7 +147,7 @@ export async function POST(req: Request) {
         amount_inr: authoritativeAmount,
         currency: 'INR',
         coupon_code: appliedCoupon,
-        payment_provider: adapter.providerName,
+        payment_provider: open === 'test' ? RAZORPAY_TEST : adapter.providerName,
         intake_data: intakeData,
         status: 'created',
       })
@@ -172,11 +173,12 @@ export async function POST(req: Request) {
       hostedCheckoutUrl,
       intakeData,
       returnUrl,
+      test: open === 'test',
     });
 
     if (session.mode === 'razorpay' && session.providerOrderId) {
       // The payment is checked against this stored id later, so without it nobody may pay
-      if (!(await saveProviderOrder(admin, order.id, session.providerOrderId))) {
+      if (!(await saveProviderOrder(admin, order.id, session.providerOrderId, session.provider))) {
         throw new Error('We could not start the payment. No money was taken. Please try again in a minute.');
       }
     } else if (session.providerOrderId) {

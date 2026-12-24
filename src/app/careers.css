@@ -167,7 +167,7 @@
 .plans { background: var(--stage) url('/film/desk.webp') center / cover no-repeat; overflow: hidden; }
 .careers .plans .lead { color: var(--ink); }
 .sheets { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 44px; margin-top: 88px; align-items: stretch; }
-.plan { position: relative; display: flex; flex-direction: column; gap: 24px; padding: 40px; background: #fff; box-shadow: var(--cast); border-radius: 2px; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 24px; padding: 40px; background: #fff; box-shadow: var(--cast); border-radius: 2px; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .plan h3 { font-family: var(--display); font-weight: 700; font-size: clamp(27px, 2.2vw, 34px); line-height: 1.05; letter-spacing: -0.035em; }
 .plan-name p { margin-top: 10px; color: var(--body); }
 .plan-gets { display: grid; gap: 10px; color: var(--body); font-size: 18px; line-height: 1.4; }
