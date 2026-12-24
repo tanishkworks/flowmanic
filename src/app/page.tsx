@@ -14,7 +14,11 @@ import { getSystems } from '@/lib/repo';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = { alternates: { canonical: '/' } };
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+  // Without this the shared address becomes /index on Vercel
+  openGraph: { type: 'website', siteName: brand.name, locale: 'en_IN', url: '/' },
+};
 
 const faqJsonLd = {
   '@context': 'https://schema.org',

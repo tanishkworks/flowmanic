@@ -85,7 +85,7 @@ export default function Nav() {
     <>
       <header className={`nav${scrolled ? ' scrolled' : ''}${onStage ? ' on-stage' : ''}`}>
         <div className="nav-inner">
-          <Link className="brand" href="/" aria-label="Flowmanic home">
+          <Link className="brand" href="/" aria-label="Flowmanic home" onClick={() => setOpen(false)}>
             <BrandMark />
           </Link>
           <nav className="nav-primary" aria-label="Primary">
@@ -116,7 +116,15 @@ export default function Nav() {
         </div>
       </header>
 
-      <div className="menu" id="menu" inert={!open}>
+      {/* Links such as /#plans stay on the same page, so the menu also has to close on the tap itself */}
+      <div
+        className="menu"
+        id="menu"
+        inert={!open}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a')) setOpen(false);
+        }}
+      >
         <ul>
           {LINKS.map((l, i) => (
             <li key={l.href}>

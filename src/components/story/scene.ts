@@ -79,6 +79,10 @@ export interface StoryHandle {
 interface Options {
   canvas: HTMLCanvasElement;
   font: string;
+  /** The visitor asked for 3D, so a slow device is not turned away. */
+  asked?: boolean;
+  /** Draw fewer pixels and softer shadows from the start. */
+  light?: boolean;
   /** Called after the first frame is on screen. */
   onReady: () => void;
   /** Called if the graphics chip drops the canvas; the page then shows a still picture. */
@@ -175,10 +179,10 @@ class Ribbon {
   }
 }
 
-export function createStory({ canvas, font, onReady, onLost: onGone }: Options): StoryHandle | null {
+export function createStory({ canvas, font, asked = false, light = false, onReady, onLost: onGone }: Options): StoryHandle | null {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  let ratio = light ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -192,7 +196,7 @@ export function createStory({ canvas, font, onReady, onLost: onGone }: Options):
   const sun = new DirectionalLight(0xfffaf0, 1.75);
   const SUN = new Vector3(-4.6, 7.2, 8.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  sun.shadow.mapSize.setScalar(light ? 512 : small ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -5.4, right: 5.4, top: 5.4, bottom: -5.4, near: 0.5, far: 26 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.radius = 3;
@@ -721,11 +725,24 @@ export function createStory({ canvas, font, onReady, onLost: onGone }: Options):
   draw(3.55);
   draw(4.6);
   draw(0);
-  const began = performance.now();
-  for (let i = 0; i < 4; i++) draw(i % 2 ? 3.55 : 0.6);
-  if ((performance.now() - began) / 4 > 45) {
-    destroy();
-    return null;
+  const cost = () => {
+    const began = performance.now();
+    for (let i = 0; i < 4; i++) draw(i % 2 ? 3.55 : 0.6);
+    return (performance.now() - began) / 4;
+  };
+  // Phones start with a sleepy graphics chip, so a slow first result means "draw less", not "give up"
+  if (cost() > 45) {
+    ratio = 1;
+    renderer.setPixelRatio(ratio);
+    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    resize();
+    draw(3.55);
+    if (cost() > 160 && !asked) {
+      destroy();
+      return null;
+    }
   }
   p = 0;
   wake();

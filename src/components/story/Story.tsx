@@ -6,11 +6,17 @@ import type { StoryHandle } from './scene';
 
 type Mode = 'loading' | 'live' | 'still' | 'lost';
 
-function canRun3d(): boolean {
+/** `asked` = the visitor pressed "Play in 3D", so only a missing graphics engine says no. */
+function canRun3d(asked: boolean): boolean {
+  if (asked) return hasWebgl();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
   if (nav.connection?.saveData || /2g/.test(nav.connection?.effectiveType ?? '')) return false;
   if ((nav.deviceMemory ?? 8) <= 2) return false;
+  return hasWebgl();
+}
+
+function hasWebgl(): boolean {
   try {
     return Boolean(document.createElement('canvas').getContext('webgl2'));
   } catch {
@@ -26,6 +32,9 @@ export default function Story({ children }: { children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>('loading');
+  // Each try gets a new canvas: a phone that dropped the first one gets a lighter second one
+  const [attempt, setAttempt] = useState({ n: 0, asked: false, light: false });
+  const [playable, setPlayable] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -35,7 +44,10 @@ export default function Story({ children }: { children: ReactNode }) {
     const useStills = () => {
       const was = el.offsetHeight;
       const past = el.getBoundingClientRect().bottom < window.innerHeight / 2;
-      flushSync(() => setMode('still'));
+      flushSync(() => {
+        setMode('still');
+        setPlayable(hasWebgl());
+      });
       if (past) {
         const top = window.scrollY + el.offsetHeight - was;
         if (window.__lenis) {
@@ -44,7 +56,7 @@ export default function Story({ children }: { children: ReactNode }) {
         } else window.scrollTo(0, top);
       }
     };
-    if (!canRun3d()) {
+    if (!canRun3d(attempt.asked)) {
       const t = window.setTimeout(useStills, 0);
       return () => window.clearTimeout(t);
     }
@@ -75,11 +87,14 @@ export default function Story({ children }: { children: ReactNode }) {
         const made = createStory({
           canvas: cv,
           font: getComputedStyle(document.body).fontFamily,
+          asked: attempt.asked,
+          light: attempt.light,
           onReady: () => setMode('live'),
           onLost: () => {
             handle?.destroy();
             handle = undefined;
             setMode('lost');
+            if (!attempt.light) setAttempt({ n: attempt.n + 1, asked: attempt.asked, light: true });
           },
         });
         if (!made) {
@@ -105,7 +120,7 @@ export default function Story({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', update);
       handle?.destroy();
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <section ref={root} className="story" data-mode={mode} id="top">
@@ -114,8 +129,20 @@ export default function Story({ children }: { children: ReactNode }) {
           <source media="(max-width: 900px)" srcSet="/story/1-phone.webp" />
           <img className="story-poster" src="/story/1.webp" alt="" fetchPriority="high" />
         </picture>
-        <canvas ref={canvas} />
+        <canvas key={attempt.n} ref={canvas} />
       </div>
+      {mode === 'still' && playable ? (
+        <button
+          type="button"
+          className="btn story-play"
+          onClick={() => {
+            setMode('loading');
+            setAttempt({ n: attempt.n + 1, asked: true, light: true });
+          }}
+        >
+          Play in 3D
+        </button>
+      ) : null}
       <div className="story-text">{children}</div>
     </section>
   );

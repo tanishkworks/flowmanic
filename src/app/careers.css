@@ -363,3 +363,4 @@
 @media (prefers-reduced-motion: reduce) {
   .card, .fold, .note, .post-letter, .careers .btn { transition: none; }
 }
+.story-play { position: absolute; z-index: 3; top: 84px; right: var(--gutter); background: #fff; color: var(--ink, #0a1f18); }

@@ -22,6 +22,8 @@ const anek = Anek_Latin({ subsets: ['latin'], axes: ['wdth'], variable: '--font-
 
 export const metadata: Metadata = isCareersMode()
   ? {
+      // iPhones turn numbers in the text into phone links, which breaks the page's start-up
+      formatDetection: { telephone: false, date: false, address: false, email: false },
       metadataBase: new URL(brand.url),
       title: {
         default: `ATS Resume Rewrite for Freshers in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
