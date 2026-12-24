@@ -486,7 +486,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
                   <img src={checkoutInfo.upi.qr} alt="QR code to pay with any UPI app" width={190} height={190} />
                   <div>
                     <p>Scan this with any UPI app. The amount is already filled in. Your app may show the account holder’s name instead of Flowmanic.</p>
-                    <p>On this phone already?</p>
+                    <p>Paying on this phone?</p>
                     <a className="btn btn-black" href={checkoutInfo.upi.deepLink}>
                       Open my UPI app
                     </a>
