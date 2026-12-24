@@ -192,7 +192,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
       name: info.name,
       description: info.description,
       prefill: info.prefill,
-      theme: { color: '#0B54F7' },
+      theme: { color: getComputedStyle(document.querySelector('.careers') ?? document.body).getPropertyValue('--black').trim() || '#1d3b2a' },
       modal: {
         ondismiss: () => {
           if (!answered) setPaying(false);
@@ -328,21 +328,29 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
   return (
     <div className="checkout-grid">
       <div className="panel-box">
-        <h3>{checkoutInfo ? 'Pay for your order' : 'Your details'}</h3>
+        <h3>{checkoutInfo ? 'Pay for your order' : closed ? 'Not open yet' : 'Your details'}</h3>
 
         {!checkoutInfo && closed ? (
           <div className="notice-box is-blue">
             {openingSoon ? (
               <>
-                This plan is not open yet, so you cannot pay for it. The resume rewrite is available on its own.{' '}
-                <Link href="/checkout/resume_remake" style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                  See the rewrite, {formatInr(planMap.resume_remake.priceInr)}
-                </Link>
+                This plan is not open yet, so you cannot pay for it.{' '}
+                {configured && paymentsOpen ? (
+                  <Link href="/checkout/resume_remake" style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                    See the rewrite, {formatInr(planMap.resume_remake.priceInr)}
+                  </Link>
+                ) : null}
               </>
             ) : soldOut && configured && paymentsOpen
               ? 'All application slots for this week are taken. New slots open as the week moves on.'
               : 'Checkout is not open yet. Please check back soon.'}
           </div>
+        ) : null}
+
+        {!checkoutInfo && closed ? (
+          <Link className="btn btn-black btn-lg" href="/resume-check">
+            Check my resume free
+          </Link>
         ) : null}
 
         {!checkoutInfo && !userId && !closed ? (
@@ -361,7 +369,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
 
         {error ? <div className="notice-box is-err">{error}</div> : null}
 
-        {!checkoutInfo ? (
+        {!checkoutInfo && closed ? null : !checkoutInfo ? (
           <form className="form" onSubmit={onCreateOrder}>
             <div className="field">
               <label htmlFor="co-name">Full name</label>
@@ -451,8 +459,8 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
             </div>
 
             <div className="field full" style={{ marginTop: 6 }}>
-              <button type="submit" className="btn btn-black btn-lg" disabled={loading || closed}>
-                {loading ? 'Creating order...' : openingSoon ? 'Opening soon' : `Continue to pay ${formatInr(plan.priceInr)}`}
+              <button type="submit" className="btn btn-black btn-lg" disabled={loading}>
+                {loading ? 'Creating order...' : `Continue to pay ${formatInr(plan.priceInr)}`}
               </button>
             </div>
           </form>

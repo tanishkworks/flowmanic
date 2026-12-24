@@ -25,7 +25,7 @@ export default function TermsPage() {
           <h2>1. What we provide</h2>
           <p>
             We check resumes, rewrite resumes, and offer matched jobs plans. In a matched jobs plan, AI looks for open
-            jobs that fit your roles, cities and experience. If a job post gives an email address for applications, and you have allowed Gmail, we write a short email and send it from your own Gmail with your resume attached. For other jobs, your dashboard
+            jobs that fit your roles, cities and experience. Your dashboard
             gives you the link with your answers ready, and you apply on that site yourself.
           </p>
 
@@ -34,9 +34,6 @@ export default function TermsPage() {
             Everything is delivered online, in your dashboard. Nothing is shipped and there is no delivery charge. A
             resume check shows its result at once. A rewrite arrives within {brand.remakeTurnaroundHours} hours of receiving
             your details. A matched jobs plan runs for 30 days after your setup is complete: your preferences and a resume you have approved. It is not open yet.
-          </p>
-          <p>
-            Sending starts at 10 emails a day and grows to {brand.dailyApplicationPace}, on weekdays in working hours. This applies only if you connect Gmail.
           </p>
 
           <h2>3. No promise of a job</h2>
@@ -48,12 +45,11 @@ export default function TermsPage() {
           <h2>4. What we ask of you</h2>
           <p>
             Your resume and answers must be true, and they must be yours. Read the resume before you approve it, because
-            that exact file goes to employers. If you connect Gmail, use only your own account.
+            that exact file goes to employers.
           </p>
           <p>
-            When you allow Gmail and approve your resume, you ask us to send applications in your name. We write them
-            only from your resume and the answers you gave. AI can make mistakes, so tell us quickly if you see one. Every
-            email we send is in your dashboard and in your Gmail Sent folder.
+            We write only from your resume and the answers you gave. AI can make mistakes, so read what we send you and
+            tell us quickly if something is wrong.
           </p>
           <p>
             Never give us your LinkedIn, Naukri or Google password. Job sites have their own rules, and you are

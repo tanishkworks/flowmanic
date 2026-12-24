@@ -7,13 +7,13 @@ interface BrandMarkProps {
 }
 
 export default function BrandMark({ className = '', style }: BrandMarkProps) {
-  const careers = isCareersMode();
+  if (isCareersMode()) return <span className={`wordmark ${className}`} style={style}>Flowmanic</span>;
   return (
     <Image
-      src={careers ? '/flowmanic-logo-careers.png' : '/flowmanic-logo.png'}
+      src="/flowmanic-logo.png"
       alt="Flowmanic"
-      width={careers ? 555 : 296}
-      height={careers ? 151 : 95}
+      width={296}
+      height={95}
       className={`brand-logo ${className}`}
       priority
       style={{

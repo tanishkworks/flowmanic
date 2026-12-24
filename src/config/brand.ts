@@ -46,9 +46,7 @@ export const brand = {
     'flowmanic.tech',
     'ATS resume remake India',
     'free ATS resume audit',
-    'automated job applications India',
     'fresher resume rewrite',
-    'AI job application by email',
     '0-2 year job search India',
   ],
 } as const;
@@ -155,12 +153,6 @@ export function whatsappUrl(message: string, phone?: string): string {
   return `https://wa.me/${withCountry}?text=${encodeURIComponent(message)}`;
 }
 
-/** Made-up example shown on the homepage. Swap in a real customer's before/after (with permission) when there is one. */
-export const careersProof = {
-  beforeBullet:
-    'Worked on backend APIs and helped the team fix bugs in the web app using Node.js and database queries during my internship.',
-};
-
 /** Made-up rows that show what the tracker looks like. The homepage labels them as a sample. */
 export const trackerPreviewRows = [
   { company: 'FinLedger', role: 'Software Engineer Intern', platform: 'Email', date: '18 Dec', status: 'interview' },
@@ -181,7 +173,7 @@ export const careersFaqs = [
   },
   {
     q: 'How will the matched jobs plan work?',
-    a: 'It is not open yet. You choose roles and cities. We search company career pages for open jobs that fit, and your dashboard gives you each link with your answers ready.  You press Apply.',
+    a: 'It is not open yet. You choose roles and cities. We search company career pages for open jobs that fit, and your dashboard gives you each link with your answers ready. You press Apply.',
   },
   {
     q: 'Do you need my LinkedIn or Naukri password?',
@@ -189,7 +181,7 @@ export const careersFaqs = [
   },
   {
     q: 'How will I know what I applied to?',
-    a: 'Your dashboard lists each application with the company, job title, date  and status.',
+    a: 'When job matching opens, your dashboard will list each application with the company, job title, date and status.',
   },
   {
     q: 'How many jobs will you find?',

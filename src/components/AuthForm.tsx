@@ -115,11 +115,11 @@ export default function AuthForm({ mode }: AuthFormProps) {
   return (
     <div className="auth-wrap">
       <h1 className="auth-title">{title}</h1>
-      <p className="auth-sub">{subtitle}</p>
+      {configured ? <p className="auth-sub">{subtitle}</p> : null}
 
       {!configured ? (
         <div className="notice-box is-blue">
-          Accounts are not open yet. Please check back soon.
+          Accounts are not open yet. The free resume check works without one.
         </div>
       ) : null}
 
@@ -203,7 +203,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
       ) : null}
 
       <div className="auth-links">
-        {mode === 'login' ? (
+        {!configured ? (
+          <Link href="/resume-check">Check my resume free</Link>
+        ) : mode === 'login' ? (
           <>
             <Link href={`/signup?next=${encodeURIComponent(nextPath)}`}>Need an account? Sign up</Link>
             <Link href="/reset-password">Forgot password?</Link>

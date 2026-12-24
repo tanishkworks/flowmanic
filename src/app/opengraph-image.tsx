@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { isCareersMode } from '@/config/siteMode';
 
@@ -7,11 +9,7 @@ export const alt = isCareersMode()
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-function Line({ w, mark }: { w: number; mark?: boolean }) {
-  return <div style={{ display: 'flex', width: w, height: 14, background: mark ? '#ffb71b' : '#c2d0c8', marginTop: 16 }} />;
-}
-
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
   if (!isCareersMode()) {
     return new ImageResponse(
       (
@@ -24,30 +22,20 @@ export default function OpengraphImage() {
       size,
     );
   }
+  const [photo, font] = await Promise.all([
+    readFile(join(process.cwd(), 'public/film/preview.jpg'), 'base64'),
+    readFile(join(process.cwd(), 'src/app/_fonts/HankenGrotesk-Bold.ttf')),
+  ]);
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', background: '#ffb71b', color: '#0b3d2e' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 720, paddingLeft: 72 }}>
-          <div style={{ display: 'flex', fontSize: 34, marginBottom: 28 }}>Flowmanic</div>
-          <div style={{ display: 'flex', fontSize: 70, lineHeight: 1.06, letterSpacing: -2 }}>We rewrite your resume so hiring software can read it.</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', width: 350, height: 495, marginTop: 70, marginLeft: 40, padding: 36, background: '#fff', transform: 'rotate(-7deg)', boxShadow: '26px 30px 0 #cf7d00' }}>
-          <div style={{ display: 'flex', width: 190, height: 28, background: '#0b3d2e' }} />
-          <Line w={270} />
-          <div style={{ display: 'flex', width: 120, height: 18, background: '#0b3d2e', marginTop: 44 }} />
-          <Line w={278} />
-          <Line w={150} mark />
-          <Line w={250} />
-          <Line w={200} mark />
-          <div style={{ display: 'flex', width: 90, height: 18, background: '#0b3d2e', marginTop: 44 }} />
-          <Line w={270} />
-          <Line w={130} mark />
-        </div>
-        <div style={{ display: 'flex', position: 'absolute', left: 1010, top: 424, width: 230, height: 118, background: '#ff8fb0', transform: 'rotate(8deg)', boxShadow: '14px 16px 0 #cf7d00' }}>
-          <div style={{ display: 'flex', marginTop: 26, marginLeft: 26, width: 120, height: 14, background: '#0b3d2e' }} />
+      <div style={{ width: '100%', height: '100%', display: 'flex', color: '#111111', fontFamily: 'Hanken' }}>
+        <img src={`data:image/jpeg;base64,${photo}`} alt="" width={1200} height={630} style={{ position: 'absolute', left: 0, top: 0 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 580, padding: '56px 0 62px 60px' }}>
+          <div style={{ display: 'flex', fontSize: 36, letterSpacing: -1.6 }}>Flowmanic</div>
+          <div style={{ display: 'flex', fontSize: 61, lineHeight: 1.03, letterSpacing: -2.7 }}>We rewrite your resume so hiring software can read it.</div>
         </div>
       </div>
     ),
-    size,
+    { ...size, fonts: [{ name: 'Hanken', data: font, weight: 700 }] },
   );
 }

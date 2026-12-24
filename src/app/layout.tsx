@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Anek_Latin, Archivo, Inter } from 'next/font/google';
+import { Archivo, Hanken_Grotesk, Inter } from 'next/font/google';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
 import systems from '@/content/systems.json';
@@ -18,7 +18,7 @@ import './careers.css';
 
 const display = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-display', display: 'swap', preload: false });
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap', preload: false });
-const anek = Anek_Latin({ subsets: ['latin'], axes: ['wdth'], variable: '--font-anek', display: 'swap' });
+const hanken = Hanken_Grotesk({ subsets: ['latin'], variable: '--font-hanken', display: 'swap' });
 
 export const metadata: Metadata = isCareersMode()
   ? {
@@ -73,7 +73,7 @@ export const metadata: Metadata = isCareersMode()
       },
     };
 
-export const viewport: Viewport = { themeColor: isCareersMode() ? '#ffb71b' : '#ffffff', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: isCareersMode() ? '#d9d8d3' : '#ffffff', width: 'device-width', initialScale: 1 };
 
 const jsonLdGraph = isCareersMode()
   ? {
@@ -115,7 +115,7 @@ const jsonLdGraph = isCareersMode()
 export default function RootLayout({ children }: { children: ReactNode }) {
   const dockSystems = systems.map((s) => ({ slug: s.slug, position: s.position }));
   return (
-    <html lang="en" className={isCareersMode() ? anek.variable : `${display.variable} ${sans.variable}`}>
+    <html lang="en" className={isCareersMode() ? hanken.variable : `${display.variable} ${sans.variable}`}>
       <body className={isCareersMode() ? 'careers' : undefined}>
         <a className="skip" href="#main">
           Skip to content

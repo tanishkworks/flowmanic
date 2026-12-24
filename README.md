@@ -154,9 +154,9 @@ $$);
 
 Gmail puts the "address not found" notice in the customer's own inbox. Our permission can only send, so the site cannot see that notice. Such an email stays marked as sent unless someone records it as returned.
 
-## The 3D first page
+## The film on the first page
 
-The resume and envelopes are drawn live in `src/components/story/scene.ts` with three.js. Slow devices, data saver and reduced motion get the still pictures in `public/story/` instead.
+The paper on the desk is a real 3D scene, drawn ahead of time in Blender and saved as pictures in `public/film/` (`d` for wide screens, `p` for phones). `src/components/film/Film.tsx` shows the picture that belongs to the scroll position, so it needs no graphics engine and works on every phone. The scene itself is in `scripts/film/`. To change it: edit `film.py`, draw the frames again and run `pack.py`.
 
 ## Checks
 

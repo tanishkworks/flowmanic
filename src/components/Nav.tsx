@@ -52,13 +52,13 @@ export default function Nav() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // While the homepage 3D story is on screen the bar stays see-through
+  // While the homepage film is on screen the bar stays see-through
   useEffect(() => {
-    const story = document.querySelector('.story');
-    setOnStage(Boolean(story));
-    if (!story) return;
+    const film = document.querySelector('.film');
+    setOnStage(Boolean(film));
+    if (!film) return;
     const io = new IntersectionObserver(([entry]) => setOnStage(entry.isIntersecting), { rootMargin: '-68px 0px 0px 0px' });
-    io.observe(story);
+    io.observe(film);
     return () => io.disconnect();
   }, [pathname]);
 
