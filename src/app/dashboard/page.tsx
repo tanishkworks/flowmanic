@@ -9,7 +9,7 @@ import type { FulfillmentRow, JobApplicationRow, OrderRow } from '@/lib/supabase
 import '../portal.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Dashboard' };
+export const metadata: Metadata = { title: 'Dashboard', robots: { index: false, follow: false } };
 
 type Search = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);

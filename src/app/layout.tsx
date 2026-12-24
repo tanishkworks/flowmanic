@@ -9,7 +9,7 @@ import Footer from '@/components/Footer';
 import Nav from '@/components/Nav';
 import RevealObserver from '@/components/RevealObserver';
 import SmoothScroll from '@/components/SmoothScroll';
-import { brand, careersFaqs, formatInr, planMap } from '@/config/brand';
+import { brand, formatInr, planMap } from '@/config/brand';
 import { isCareersMode } from '@/config/siteMode';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -48,14 +48,11 @@ export const metadata: Metadata = isCareersMode()
         type: 'website',
         siteName: brand.name,
         locale: 'en_IN',
-        url: brand.url,
-        title: `ATS Resume Rewrite for Freshers in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
-        description: brand.description,
+        // Title and description come from each page, so a shared link shows its own page
+        url: './',
       },
       twitter: {
         card: 'summary_large_image',
-        title: `ATS Resume Rewrite for Freshers in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
-        description: brand.description,
       },
       icons: {
         icon: '/icon.svg',
@@ -96,15 +93,6 @@ const jsonLdGraph = isCareersMode()
           url: `${brand.url}/`,
           name: brand.name,
           publisher: { '@id': `${brand.url}/#organization` },
-        },
-        {
-          '@type': 'FAQPage',
-          '@id': `${brand.url}/#faq`,
-          mainEntity: careersFaqs.map((f) => ({
-            '@type': 'Question',
-            name: f.q,
-            acceptedAnswer: { '@type': 'Answer', text: f.a },
-          })),
         },
       ],
     }

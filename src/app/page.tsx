@@ -6,6 +6,7 @@ import PageHero from '@/components/PageHero';
 import { Differentiators, FaqGrid, Pains, SectionHead, SystemRows } from '@/components/Sections';
 import Stack from '@/components/Stack';
 import StatementFill from '@/components/StatementFill';
+import { brand, careersFaqs } from '@/config/brand';
 import { isCareersMode } from '@/config/siteMode';
 import { isCheckoutOpen } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
@@ -15,10 +16,22 @@ export const revalidate = 60;
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': `${brand.url}/#faq`,
+  mainEntity: careersFaqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+};
+
 export default async function HomePage() {
   if (isCareersMode()) {
     const slots = await getRemainingWeeklySlots();
-    return <CareersHome remainingSlots={slots.remaining} slotCap={slots.cap} checkoutOpen={isCheckoutOpen()} />;
+    return (
+      <>
+        <CareersHome remainingSlots={slots.remaining} slotCap={slots.cap} checkoutOpen={isCheckoutOpen()} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      </>
+    );
   }
 
   const systems = await getSystems();

@@ -23,7 +23,7 @@ export const brand = {
   tagline: 'Resumes that hiring software can read',
   shortTagline: 'We rewrite your resume so hiring software can read it. Finding matched jobs for you opens soon.',
   description:
-    'Flowmanic rewrites your resume so hiring software (ATS) can read it, for freshers in India and people with up to 2 years of experience. The resume check is free and needs no account.',
+    'We rewrite your resume so hiring software can read it. For freshers in India, ₹499. Start with the free check: no account, no upload.',
   supportEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@flowmanic.tech',
   /** Empty until NEXT_PUBLIC_SUPPORT_WHATSAPP is set. WhatsApp buttons stay hidden while empty. */
   supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '',

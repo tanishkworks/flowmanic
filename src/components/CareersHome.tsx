@@ -130,7 +130,7 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
             <h2>Why a good resume gets missed</h2>
             <ul className="marks">
               <li>Two columns can be read straight across, so your sentences get mixed up.</li>
-              <li>Skill bars, icons and photos have no words in them. Software sees nothing there.</li>
+              <li>Skill bars, icons and photos have no words in them. Software may see nothing there.</li>
               <li>“Worked on” and “helped” do not say what you did.</li>
             </ul>
             <p className="beat-note">The slip shows the text software reads from this resume. The free check shows you yours.</p>

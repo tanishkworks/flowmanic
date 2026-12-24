@@ -1,5 +1,9 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import PageHero from '@/components/PageHero';
+
+// Next.js adds noindex to this page itself
+export const metadata: Metadata = { title: 'Page not found', robots: null };
 
 export default function NotFound() {
   return (

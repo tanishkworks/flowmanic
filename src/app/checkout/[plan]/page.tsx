@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Checkout',
+  robots: { index: false, follow: false },
 };
 
 /** Finds the customer's own unpaid order so they can finish paying after leaving the page. */

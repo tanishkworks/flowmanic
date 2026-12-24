@@ -8,9 +8,9 @@ import { site } from '@/lib/site';
 
 export const metadata: Metadata = isCareersMode()
   ? {
-      title: 'Contact & Support',
+      title: 'Contact us',
       alternates: { canonical: '/contact' },
-      description: `Reach ${brand.name} support for resume audits, order updates, or billing help.`,
+      description: `Reach ${brand.name} for questions about the resume check, the rewrite or an order.`,
     }
   : {
       title: 'Contact — Request a Free Automation Audit',
