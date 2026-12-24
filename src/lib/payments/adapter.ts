@@ -50,10 +50,10 @@ export function isCheckoutOpen(): boolean {
 }
 
 /** What this person may do at checkout: pay for real, place a test order (team only, before opening), or nothing. */
-export function checkoutFor(email: string | null | undefined, hostedCheckoutUrl?: string | null, isAdmin = false): 'live' | 'test' | null {
+export function checkoutFor(email: string | null | undefined, hostedCheckoutUrl?: string | null): 'live' | 'test' | null {
   if (!isSupabaseAdminConfigured()) return null;
   if (ordersOpen) return isPaymentConfigured(hostedCheckoutUrl) ? 'live' : null;
-  const team = isAdmin || Boolean(email && brand.adminEmails.includes(email.toLowerCase()));
+  const team = Boolean(email && brand.adminEmails.includes(email.toLowerCase()));
   if (!team) return null;
   if (isPaymentConfigured(null, true)) return 'test';
   // UPI has no practice mode, so the team can try the real thing before opening

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { notFound, redirect } from 'next/navigation';
 import CheckoutClient from '@/components/CheckoutClient';
 import { brand, planMap, type PlanSlug } from '@/config/brand';
@@ -16,13 +15,6 @@ export const metadata: Metadata = {
   title: 'Checkout',
   robots: { index: false, follow: false },
 };
-
-/** The team can try an order before the shop opens. Customers can read this value but never change it. */
-async function isTeam(supabase: SupabaseClient | null, userId?: string): Promise<boolean> {
-  if (!supabase || !userId) return false;
-  const { data } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
-  return data?.role === 'admin';
-}
 
 /** Finds the customer's own unpaid order so they can finish paying after leaving the page. */
 async function loadUnpaidOrder(
@@ -45,7 +37,7 @@ async function loadUnpaidOrder(
 
   const { data: planRow } = await supabase.from('plans').select('checkout_url').eq('slug', planSlug).maybeSingle();
   const hostedCheckoutUrl = planRow?.checkout_url ?? planMap[planSlug].checkoutUrl ?? null;
-  const open = checkoutFor(user.email, hostedCheckoutUrl, await isTeam(supabase, user.id));
+  const open = checkoutFor(user.email, hostedCheckoutUrl);
   if (!open) return null;
   const test = open === 'test';
   const provider = test ? RAZORPAY_TEST : RAZORPAY;
@@ -119,8 +111,7 @@ export default async function CheckoutPage({
     : { data: null };
   // Without the server key an order cannot be saved, so the page stays closed
   const { data: auth } = supabase ? await supabase.auth.getUser() : { data: null };
-  const team = await isTeam(supabase, auth?.user?.id);
-  const paymentsOpen = checkoutFor(auth?.user?.email, planRow?.checkout_url ?? plan.checkoutUrl, team) !== null;
+  const paymentsOpen = checkoutFor(auth?.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
 
   return (
     <div className="portal-page">
