@@ -75,7 +75,8 @@ export async function POST(req: Request) {
     const planName = planRow?.name ?? fallbackPlan.name;
     const hostedCheckoutUrl = planRow?.checkout_url ?? fallbackPlan.checkoutUrl ?? null;
 
-    const open = checkoutFor(user.email, hostedCheckoutUrl);
+    const { data: who } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    const open = checkoutFor(user.email, hostedCheckoutUrl, who?.role === 'admin');
     if (!open) {
       return NextResponse.json({ error: 'Payments are not open yet. Please check back soon.' }, { status: 503 });
     }
