@@ -156,7 +156,10 @@ Gmail puts the "address not found" notice in the customer's own inbox. Our permi
 
 ## The film on the first page
 
-The paper on the desk is a real 3D scene, drawn ahead of time in Blender and saved as pictures in `public/film/` (`d` for wide screens, `p` for phones). `src/components/film/Film.tsx` shows the picture that belongs to the scroll position, so it needs no graphics engine and works on every phone. The scene itself is in `scripts/film/`. To change it: edit `film.py`, draw the frames again and run `pack.py`.
+Every sheet, card, clip and pen on the desk was drawn once in Blender, from straight above, and saved as a small transparent picture in `public/film/`, together with its shadow (`-s`). `src/components/film/scene.ts` says where each one is at any moment of the story and what a camera above the desk sees; `Film.tsx` moves the pictures there while you scroll. The browser only shifts, turns and tilts them, so nothing heavy happens during scrolling and it needs no graphics engine.
+
+- To change the motion: edit `scene.ts`. No drawing needed.
+- To change how a paper looks: edit `scripts/film/tex.cjs` (the text on the papers) or `scripts/film/desk.py`, draw it again with `layers.py`, then run `pack.py`. `extra.py` draws the still pictures (price card, desk background, link preview).
 
 ## Checks
 
