@@ -1,70 +1,99 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import ContactForm from '@/components/ContactForm';
 import PageHero from '@/components/PageHero';
-import { staticSystems } from '@/lib/repo';
+import { brand, hasWhatsapp, whatsappUrl } from '@/config/brand';
+import { accountsOpen, isCareersMode } from '@/config/siteMode';
 import { site } from '@/lib/site';
 
-export const revalidate = 86400;
-
-export const metadata: Metadata = {
-  title: 'Book a Free 30-Minute Automation Audit',
-  description: "No pitch. No pressure. Just a clear map of what to automate and what it's worth to your agency.",
-  alternates: { canonical: '/contact' },
-};
+export const metadata: Metadata = isCareersMode()
+  ? {
+      title: 'Contact & Support',
+      alternates: { canonical: '/contact' },
+      description: `Reach ${brand.name} support for resume audits, order updates, or billing help.`,
+    }
+  : {
+      title: 'Contact — Request a Free Automation Audit',
+      description: 'Tell us what your team does manually every week.',
+    };
 
 export default function ContactPage() {
-  const interests = [
-    ...staticSystems().map((s) => ({ value: s.slug, label: s.shortName })),
-    { value: 'not-sure', label: 'Not sure yet' },
-  ];
+  if (isCareersMode()) {
+    return (
+      <div className="portal-page">
+        <div className="wrap">
+          <h1 className="h2" style={{ marginBottom: 18, maxWidth: '18ch' }}>
+            Contact us
+          </h1>
+          <p className="lead" style={{ marginBottom: 48 }}>
+            Questions about the resume rewrite or an order you have placed.
+          </p>
+
+          <div className="proof-compare">
+            {hasWhatsapp ? (
+            <div className="panel-box">
+              <h3>WhatsApp</h3>
+              <p style={{ color: 'var(--body)', marginBottom: 22 }}>
+                Quickest for changes to your draft or a question about a payment.
+              </p>
+              <a
+                className="btn btn-black"
+                href={whatsappUrl('Hi Flowmanic, I need help with my resume / job application order.')}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open WhatsApp
+              </a>
+            </div>
+            ) : null}
+            <div className="panel-box">
+              <h3>Email</h3>
+              <p style={{ color: 'var(--body)', marginBottom: 22 }}>
+                For receipts, refunds or deleting your account. Include your order ID if you have one.
+              </p>
+              <a className="btn btn-ghost" href={`mailto:${brand.supportEmail}`}>
+                {brand.supportEmail}
+              </a>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 32, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <Link className="btn btn-black" href="/resume-check">
+              Check my resume free
+            </Link>
+            {accountsOpen ? (
+              <Link className="btn btn-ghost" href="/dashboard">
+                Open my dashboard
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <PageHero
-        top="Free"
+        top="Book Your"
         bottom="Audit"
-        title="Book a free 30-minute automation audit"
-        meta={['30 minutes', 'No pitch. No pressure.']}
+        title="Book a Free Automation Audit"
         size="tall"
-        next="#book"
+        meta={['20 minutes · Zero obligation', 'No hard pitch']}
+        next="#form"
       />
-      <section className="section" id="book">
+      <section className="section" id="form">
         <div className="wrap contact-grid">
-          <div data-reveal>
-            <p className="label">Book a free audit</p>
-            <h2 className="h2" style={{ marginBottom: 40 }}>
-              Let&apos;s Find Out Exactly What To Automate First.
-            </h2>
-            <ContactForm interests={interests} bookingUrl={site.bookingUrl || undefined} email={site.email} />
-          </div>
-          <aside data-reveal>
-            <p className="label">What happens next</p>
+          <ContactForm interests={[]} email={site.email} />
+          <aside className="contact-aside">
+            <p className="label">[ What happens next ]</p>
             <ol className="next-steps">
-              <li>
-                <span>01</span>Tell us what eats your team&apos;s time each week.
-              </li>
-              <li>
-                <span>02</span>We meet for a free 30-minute automation audit.
-              </li>
-              <li>
-                <span>03</span>You get a clear map of what to automate first and what it&apos;s worth to your agency.
-              </li>
+              <li><span>01</span><div>We read your workflow before we reply.</div></li>
+              <li><span>02</span><div>We send a reply within one business day.</div></li>
+              <li><span>03</span><div>20-minute call focused on one real bottleneck.</div></li>
             </ol>
             <div className="contact-meta">
-              <span className="label" style={{ margin: '12px 0 4px' }}>
-                Prefer email?
-              </span>
               <a href={`mailto:${site.email}`}>{site.email}</a>
-              {site.linkedinUrl ? (
-                <a href={site.linkedinUrl} target="_blank" rel="noopener noreferrer">
-                  Flowmanic on LinkedIn ↗
-                </a>
-              ) : null}
-              {site.bookingUrl ? (
-                <a href={site.bookingUrl} target="_blank" rel="noopener noreferrer">
-                  Pick a time directly ↗
-                </a>
-              ) : null}
-              <span style={{ marginTop: 12 }}>{site.location}</span>
             </div>
           </aside>
         </div>

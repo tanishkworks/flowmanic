@@ -1,0 +1,125 @@
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import CheckoutClient from '@/components/CheckoutClient';
+import { brand, planMap, type PlanSlug } from '@/config/brand';
+import { getPaymentAdapter, isPaymentConfigured } from '@/lib/payments/adapter';
+import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { saveProviderOrder } from '@/lib/payments/razorpay';
+import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
+import { createAdminSupabase, createServerSupabase, isSupabaseAdminConfigured } from '@/lib/supabase/server';
+import type { OrderRow } from '@/lib/supabase/types';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Checkout',
+};
+
+/** Finds the customer's own unpaid order so they can finish paying after leaving the page. */
+async function loadUnpaidOrder(
+  orderId: string,
+  planSlug: PlanSlug,
+): Promise<{ orderId: string; checkout: CreateCheckoutSessionResult } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
+  const supabase = await createServerSupabase();
+  if (!supabase) return null;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/checkout/${planSlug}?order=${orderId}`)}`);
+
+  const { data } = await supabase.from('orders').select('*').eq('id', orderId).eq('user_id', user.id).maybeSingle();
+  const order = data as OrderRow | null;
+  if (!order) return null;
+  if (order.status !== 'created') redirect('/dashboard');
+  if (order.plan_slug !== planSlug) return null;
+
+  const { data: planRow } = await supabase.from('plans').select('checkout_url').eq('slug', planSlug).maybeSingle();
+  const hostedCheckoutUrl = planRow?.checkout_url ?? planMap[planSlug].checkoutUrl ?? null;
+  if (!isSupabaseAdminConfigured() || !isPaymentConfigured(hostedCheckoutUrl)) return null;
+
+  const adapter = getPaymentAdapter();
+  const session = (providerOrderId?: string | null) =>
+    adapter.createCheckoutSession({
+      orderId: order.id,
+      planSlug,
+      planName: planMap[planSlug].name,
+      amountInr: order.amount_inr,
+      currency: 'INR',
+      userId: user.id,
+      userEmail: user.email || '',
+      userName: order.intake_data?.full_name,
+      userWhatsapp: order.intake_data?.whatsapp_number,
+      hostedCheckoutUrl,
+      returnUrl: `${brand.url.replace(/\/$/, '')}/dashboard?order=${order.id}`,
+      providerOrderId,
+    });
+
+  if (adapter.mode !== 'razorpay') return { orderId: order.id, checkout: await session() };
+
+  // Reuse the stored Razorpay order. A second one could be paid twice.
+  if (order.payment_provider === 'razorpay' && order.provider_order_id) {
+    return { orderId: order.id, checkout: await session(order.provider_order_id) };
+  }
+  const admin = createAdminSupabase();
+  if (!admin) return null;
+  try {
+    const checkout = await session();
+    if (await saveProviderOrder(admin, order.id, checkout.providerOrderId as string)) return { orderId: order.id, checkout };
+    // Another tab stored one first, so use that
+    const { data: now } = await admin.from('orders').select('provider_order_id, status').eq('id', order.id).maybeSingle();
+    if (now?.status !== 'created' || !now.provider_order_id) return null;
+    return { orderId: order.id, checkout: await session(now.provider_order_id) };
+  } catch {
+    return null;
+  }
+}
+
+export default async function CheckoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ plan: string }>;
+  searchParams: Promise<{ order?: string | string[] }>;
+}) {
+  const { plan: slug } = await params;
+  const { order: orderParam } = await searchParams;
+
+  if (slug === 'free_audit') {
+    redirect('/resume-check');
+  }
+
+  if (!Object.hasOwn(planMap, slug)) {
+    notFound();
+  }
+
+  const plan = planMap[slug as PlanSlug];
+  const slots = await getRemainingWeeklySlots();
+  const resume = typeof orderParam === 'string' ? await loadUnpaidOrder(orderParam, plan.slug) : null;
+  const supabase = await createServerSupabase();
+  const { data: planRow } = supabase
+    ? await supabase.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle()
+    : { data: null };
+  // Without the server key an order cannot be saved, so the page stays closed
+  const paymentsOpen = isSupabaseAdminConfigured() && isPaymentConfigured(planRow?.checkout_url ?? plan.checkoutUrl);
+
+  return (
+    <div className="portal-page">
+      <div className="wrap">
+        <h1 className="h2" style={{ marginBottom: 14, maxWidth: '20ch' }}>
+          {plan.name}
+        </h1>
+        <p className="lead" style={{ marginBottom: 40 }}>
+          {plan.tagline}
+        </p>
+        <CheckoutClient
+          plan={plan}
+          remainingSlots={slots.remaining}
+          slotCap={slots.cap}
+          paymentsOpen={paymentsOpen}
+          resume={resume}
+        />
+      </div>
+    </div>
+  );
+}

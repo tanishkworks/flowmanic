@@ -1,0 +1,194 @@
+import { NextResponse } from 'next/server';
+import { brand, isPlanOpen, planMap } from '@/config/brand';
+import { getPaymentAdapter, isPaymentConfigured } from '@/lib/payments/adapter';
+import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { saveProviderOrder } from '@/lib/payments/razorpay';
+import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
+import type { IntakeData, PlanSlug } from '@/lib/supabase/types';
+
+export const runtime = 'nodejs';
+
+interface CreateOrderBody {
+  plan_slug?: string;
+  coupon_code?: string;
+  intake_data?: IntakeData;
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json().catch(() => ({}))) as CreateOrderBody;
+    const planSlug = String(body.plan_slug || '') as PlanSlug;
+
+    if (!planSlug || planSlug === 'free_audit' || !Object.hasOwn(planMap, planSlug)) {
+      return NextResponse.json({ error: 'Invalid paid plan selected.' }, { status: 400 });
+    }
+
+    if (!isPlanOpen(planMap[planSlug])) {
+      return NextResponse.json({ error: 'Applications are not open yet. The resume rewrite is available now.' }, { status: 409 });
+    }
+
+    const supabase = await createServerSupabase();
+    if (!supabase) {
+      return NextResponse.json(
+        { error: 'Checkout is not open yet. Please check back soon.' },
+        { status: 503 },
+      );
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: 'Please sign in to place an order.' }, { status: 401 });
+    }
+
+    // Authoritative price lookup from Supabase `plans` table (NEVER trust price from client)
+    const admin = createAdminSupabase();
+    if (!admin) {
+      return NextResponse.json({ error: 'Payments are not set up yet.' }, { status: 503 });
+    }
+
+    // Unpaid orders cost nothing to make, so a script could fill the team's list
+    const { count: recent } = await admin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .in('status', ['created', 'pending_verification'])
+      .gte('created_at', new Date(Date.now() - 86_400_000).toISOString());
+    if ((recent ?? 0) >= 5) {
+      return NextResponse.json({ error: 'You already have unpaid orders. Open your dashboard to finish one of them.' }, { status: 429 });
+    }
+
+    const { data: planRow } = await admin
+      .from('plans')
+      .select('slug, name, price_inr, checkout_url, is_active')
+      .eq('slug', planSlug)
+      .maybeSingle();
+
+    const fallbackPlan = planMap[planSlug];
+    if (planRow && !planRow.is_active) {
+      return NextResponse.json({ error: 'This plan is currently unavailable.' }, { status: 400 });
+    }
+
+    let authoritativeAmount = planRow?.price_inr ?? fallbackPlan.priceInr;
+    const planName = planRow?.name ?? fallbackPlan.name;
+    const hostedCheckoutUrl = planRow?.checkout_url ?? fallbackPlan.checkoutUrl ?? null;
+
+    if (!isPaymentConfigured(hostedCheckoutUrl)) {
+      return NextResponse.json({ error: 'Payments are not open yet. Please check back soon.' }, { status: 503 });
+    }
+
+    if (fallbackPlan.applicationsTarget > 0 && (await getRemainingWeeklySlots()).remaining <= 0) {
+      return NextResponse.json(
+        { error: 'All application slots for this week are taken. New slots open as the week moves on.' },
+        { status: 409 },
+      );
+    }
+
+    // Optional DB-backed coupon validation
+    let appliedCoupon: string | null = null;
+    const rawCoupon = (body.coupon_code || '').trim().toUpperCase();
+    if (rawCoupon) {
+      const { data: coupon } = await admin
+        .from('coupons')
+        .select('*')
+        .eq('code', rawCoupon)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (coupon) {
+        const notExpired = !coupon.expires_at || new Date(coupon.expires_at).getTime() > Date.now();
+        const withinUses = coupon.max_uses == null || coupon.used_count < coupon.max_uses;
+        const meetsMin = authoritativeAmount >= (coupon.min_order_inr || 0);
+
+        if (notExpired && withinUses && meetsMin) {
+          let discount = coupon.discount_inr || 0;
+          if (coupon.discount_percent) {
+            discount = Math.max(discount, Math.round((authoritativeAmount * coupon.discount_percent) / 100));
+          }
+          authoritativeAmount = Math.max(1, authoritativeAmount - discount);
+          appliedCoupon = rawCoupon;
+        } else {
+          return NextResponse.json({ error: 'Coupon code is expired or not eligible.' }, { status: 400 });
+        }
+      } else {
+        return NextResponse.json({ error: 'Coupon code not found.' }, { status: 400 });
+      }
+    }
+
+    const adapter = getPaymentAdapter();
+    const intakeData: IntakeData = body.intake_data || {};
+    // Files are named by the browser, so only accept one from this customer's own folder
+    const resumePath = intakeData.resume_path ? String(intakeData.resume_path) : '';
+    if (resumePath && (!resumePath.startsWith(`${user.id}/uploads/`) || resumePath.includes('..'))) {
+      return NextResponse.json({ error: 'Please upload your resume again.' }, { status: 400 });
+    }
+
+    // Ensure profile row exists before creating order FK
+    {
+      await admin.from('profiles').upsert(
+        {
+          id: user.id,
+          email: user.email || '',
+          ...(intakeData.whatsapp_number ? { whatsapp_number: intakeData.whatsapp_number } : {}),
+          ...(intakeData.full_name ? { full_name: intakeData.full_name } : {}),
+        },
+        { onConflict: 'id' },
+      );
+    }
+
+    const { data: order, error: orderErr } = await admin
+      .from('orders')
+      .insert({
+        user_id: user.id,
+        plan_slug: planSlug,
+        amount_inr: authoritativeAmount,
+        currency: 'INR',
+        coupon_code: appliedCoupon,
+        payment_provider: adapter.providerName,
+        intake_data: intakeData,
+        status: 'created',
+      })
+      .select('*')
+      .single();
+
+    if (orderErr || !order) {
+      return NextResponse.json({ error: orderErr?.message || 'Failed to create order.' }, { status: 500 });
+    }
+
+    const returnUrl = `${brand.url.replace(/\/$/, '')}/dashboard?order=${order.id}`;
+
+    const session = await adapter.createCheckoutSession({
+      orderId: order.id,
+      planSlug,
+      planName,
+      amountInr: authoritativeAmount,
+      currency: 'INR',
+      userId: user.id,
+      userEmail: user.email || '',
+      userName: intakeData.full_name,
+      userWhatsapp: intakeData.whatsapp_number,
+      hostedCheckoutUrl,
+      intakeData,
+      returnUrl,
+    });
+
+    if (session.mode === 'razorpay' && session.providerOrderId) {
+      // The payment is checked against this stored id later, so without it nobody may pay
+      if (!(await saveProviderOrder(admin, order.id, session.providerOrderId))) {
+        throw new Error('We could not start the payment. No money was taken. Please try again in a minute.');
+      }
+    } else if (session.providerOrderId) {
+      await admin.from('orders').update({ provider_order_id: session.providerOrderId }).eq('id', order.id);
+    }
+
+    return NextResponse.json({
+      order,
+      checkout: session,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error creating order.';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

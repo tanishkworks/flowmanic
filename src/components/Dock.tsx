@@ -3,9 +3,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type MouseEvent } from 'react';
+import { isCareersMode } from '@/config/siteMode';
 import { isActivePath } from './Nav';
 
-const PAGES = [
+const CAREERS_PAGES = [
+  { href: '/audit', label: 'Free Audit' },
+  { href: '/#plans', label: 'Plans' },
+  { href: '/#tracker', label: 'Tracker' },
+  { href: '/dashboard', label: 'Dashboard' },
+];
+
+const AGENCY_PAGES = [
   { href: '/services', label: 'Services' },
   { href: '/how-it-works', label: 'Process' },
   { href: '/pricing', label: 'Pricing' },
@@ -14,7 +22,6 @@ const PAGES = [
 
 type Props = { systems: { slug: string; position: number }[] };
 
-/** The fixed pill at the bottom. On /services it becomes "System 01–05" jump links, like the video's "Wing 01–04". */
 export default function Dock({ systems }: Props) {
   const pathname = usePathname() ?? '/';
   const [hidden, setHidden] = useState(false);
@@ -29,8 +36,19 @@ export default function Dock({ systems }: Props) {
     return () => io.disconnect();
   }, []);
 
-  if (pathname.startsWith('/admin')) return null;
-  const onServices = pathname === '/services';
+  if (
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/signup') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/update-password') ||
+    pathname.startsWith('/checkout')
+  ) {
+    return null;
+  }
+
+  const onServices = !isCareersMode() && pathname === '/services';
+  const pages = isCareersMode() ? CAREERS_PAGES : AGENCY_PAGES;
 
   return (
     <nav className={hidden ? 'dock hide' : 'dock'} aria-label="Section shortcuts">
@@ -48,7 +66,7 @@ export default function Dock({ systems }: Props) {
               {String(s.position).padStart(2, '0')}
             </a>
           ))
-        : PAGES.map((p) => (
+        : pages.map((p) => (
             <Link key={p.href} href={p.href} className={isActivePath(pathname, p.href) ? 'active' : undefined}>
               {p.label}
             </Link>

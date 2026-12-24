@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import { isCareersMode } from '@/config/siteMode';
 import { hasDb } from '@/lib/db';
 import { clientIp, hashIp, jsonError } from '@/lib/http';
 import { notifyLead } from '@/lib/notify';
@@ -9,6 +10,8 @@ import { validateLead } from '@/lib/validation';
 const MAX_BYTES = 16_000;
 
 export async function POST(req: Request) {
+  // Only the agency site has this form
+  if (isCareersMode()) return jsonError(404, 'Not found.');
   if (!(req.headers.get('content-type') ?? '').includes('application/json')) return jsonError(415, 'Send JSON.');
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) return jsonError(413, 'Payload too large.');
 

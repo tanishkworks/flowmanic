@@ -51,8 +51,10 @@ export default function SmoothScroll() {
     };
   }, []);
 
-  // Route change: jump to top instantly so Lenis and the browser agree on position
+  // Route change: jump to top instantly so Lenis and the browser agree on position.
+  // With a #section in the address, Next.js has already scrolled there.
   useEffect(() => {
+    if (window.location.hash) return;
     window.__lenis?.scrollTo(0, { immediate: true });
   }, [pathname]);
 

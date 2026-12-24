@@ -3,10 +3,12 @@ import { AboutNarrative } from '@/components/AboutNarrative';
 import CtaBlock from '@/components/CtaBlock';
 import PageHero from '@/components/PageHero';
 import { Differentiators, SectionHead, WhyGrid } from '@/components/Sections';
+import { brand } from '@/config/brand';
+import { isCareersMode } from '@/config/siteMode';
 
 export const revalidate = 86400;
 
-export const metadata: Metadata = {
+const agencyMetadata: Metadata = {
   title: 'About Us — Mission, Story & Digital Architecture | Flowmanic',
   description:
     'Flowmanic (flowmanic.tech) is a specialized AI & n8n automation agency. Discover our story, mission, and how we engineer autonomous agency systems.',
@@ -19,7 +21,51 @@ export const metadata: Metadata = {
   },
 };
 
+export const metadata: Metadata = isCareersMode()
+  ? {
+      title: 'About us',
+      description: `What ${brand.name} does for freshers in India, how it works and what it will not do.`,
+      alternates: { canonical: '/about' },
+    }
+  : agencyMetadata;
+
+function CareersAbout() {
+  return (
+    <div className="portal-page">
+      <div className="wrap">
+        <h1 className="h2" style={{ marginBottom: 36, maxWidth: 'none' }}>
+          About {brand.name}
+        </h1>
+        <div className="prose-block">
+          <p>
+            {brand.name} helps people in India with 0 to 2 years of experience apply for jobs. We rewrite your resume so
+            hiring software can read it, so you can apply with a file that says what you did. Next we are building a way to find the open jobs that fit you.
+          </p>
+
+          <h2>How it works</h2>
+          <p>
+            Start with the free resume check. It shows the text software finds in your file and what to fix. You can fix it yourself, or we rewrite the whole resume for one role within {brand.remakeTurnaroundHours} hours. AI helps us write it.
+          </p>
+
+          <h2>What we will not do</h2>
+          <p>
+            We do not ask for your passwords, read your Gmail, guess a company&apos;s email address or write anything about
+            you that is not true. We do not promise interviews, because employers decide who they call.
+          </p>
+
+          <h2>Talk to us</h2>
+          <p>
+            Email <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a> or use the{' '}
+            <a href="/contact">contact page</a>. Prices are on the <a href="/#plans">home page</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AboutPage() {
+  if (isCareersMode()) return <CareersAbout />;
   return (
     <>
       <PageHero

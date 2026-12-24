@@ -3,9 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { accountsOpen, isCareersMode } from '@/config/siteMode';
 import BrandMark from './BrandMark';
 
-const LINKS = [
+const CAREERS_LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/#how', label: 'How it works' },
+  { href: '/#plans', label: 'Prices' },
+  { href: '/#faq', label: 'Questions' },
+  ...(accountsOpen ? [{ href: '/dashboard', label: 'Dashboard' }] : []),
+];
+
+const AGENCY_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/services', label: 'Services' },
   { href: '/how-it-works', label: 'How It Works' },
@@ -15,18 +24,21 @@ const LINKS = [
   { href: '/contact', label: 'Contact' },
 ] as const;
 
+const LINKS = isCareersMode() ? CAREERS_LINKS : AGENCY_LINKS;
+
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
+  if (href.startsWith('/#')) return false;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export default function Nav() {
   const pathname = usePathname() ?? '/';
   const [scrolled, setScrolled] = useState(false);
+  const [onStage, setOnStage] = useState(false);
   const [open, setOpen] = useState(false);
   const scrolledRef = useRef(false);
 
-  // Only re-render when the 60px threshold is crossed, not on every scroll event
   useEffect(() => {
     const onScroll = () => {
       const next = window.scrollY > 60;
@@ -39,6 +51,16 @@ export default function Nav() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // While the homepage 3D story is on screen the bar stays see-through
+  useEffect(() => {
+    const story = document.querySelector('.story');
+    setOnStage(Boolean(story));
+    if (!story) return;
+    const io = new IntersectionObserver(([entry]) => setOnStage(entry.isIntersecting), { rootMargin: '-68px 0px 0px 0px' });
+    io.observe(story);
+    return () => io.disconnect();
+  }, [pathname]);
 
   useEffect(() => {
     setOpen(false);
@@ -56,9 +78,12 @@ export default function Nav() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const ctaHref = isCareersMode() ? '/resume-check' : '/contact';
+  const ctaLabel = isCareersMode() ? 'Check my resume' : 'Book a Free Audit';
+
   return (
     <>
-      <header className={scrolled ? 'nav scrolled' : 'nav'}>
+      <header className={`nav${scrolled ? ' scrolled' : ''}${onStage ? ' on-stage' : ''}`}>
         <div className="nav-inner">
           <Link className="brand" href="/" aria-label="Flowmanic home">
             <BrandMark />
@@ -73,8 +98,8 @@ export default function Nav() {
             </div>
           </nav>
           <div className="nav-right">
-            <Link className="btn btn-black nav-cta" href="/contact">
-              Book a Free Audit
+            <Link className="btn btn-black nav-cta" href={ctaHref}>
+              {ctaLabel}
             </Link>
             <button
               type="button"
@@ -100,12 +125,18 @@ export default function Nav() {
               </Link>
             </li>
           ))}
+          {isCareersMode() && accountsOpen ? (
+            <li>
+              <Link href="/login">
+                Sign in
+              </Link>
+            </li>
+          ) : null}
         </ul>
-        <Link className="btn btn-black btn-lg" href="/contact">
-          Book a Free Audit →
+        <Link className="btn btn-black btn-lg" href={ctaHref}>
+          {ctaLabel}
         </Link>
       </div>
     </>
   );
 }
-

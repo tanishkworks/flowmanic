@@ -1,15 +1,26 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import CareersHome from '@/components/CareersHome';
 import CtaBlock from '@/components/CtaBlock';
 import PageHero from '@/components/PageHero';
 import { Differentiators, FaqGrid, Pains, SectionHead, SystemRows } from '@/components/Sections';
 import Stack from '@/components/Stack';
 import StatementFill from '@/components/StatementFill';
+import { isCareersMode } from '@/config/siteMode';
+import { isCheckoutOpen } from '@/lib/payments/adapter';
+import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
 import { getSystems } from '@/lib/repo';
 
-// ISR: rendered once, served from cache, refreshed in the background every hour
-export const revalidate = 3600;
+export const revalidate = 60;
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function HomePage() {
+  if (isCareersMode()) {
+    const slots = await getRemainingWeeklySlots();
+    return <CareersHome remainingSlots={slots.remaining} slotCap={slots.cap} checkoutOpen={isCheckoutOpen()} />;
+  }
+
   const systems = await getSystems();
   return (
     <div className="is-home-page">
@@ -56,7 +67,7 @@ export default async function HomePage() {
           <SectionHead
             label="The solution"
             title="We Build The Systems. You Run The Agency."
-            lead="Flowmanic designs, builds, and deploys custom AI automation systems tailored to how marketing agencies actually work. Not generic templates — systems built around your exact workflows."
+            lead="Flowmanic designs, builds, and deploys custom AI automation systems tailored to how marketing agencies actually work."
           />
           <Differentiators />
         </div>
