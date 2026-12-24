@@ -1,6 +1,6 @@
 # Flowmanic
 
-Flowmanic ([flowmanic.tech](https://flowmanic.tech)) rewrites a candidate's resume so hiring software can read it, finds matching jobs and applies. It is built for Indian freshers and people with 0–2 years of experience.
+Flowmanic ([flowmanic.tech](https://flowmanic.tech)) rewrites a candidate's resume so hiring software can read it. A free check shows people what software reads. Finding matched jobs comes later. It is built for Indian freshers and people with 0–2 years of experience.
 
 ## Plans
 

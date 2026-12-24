@@ -19,7 +19,7 @@ export interface PlanConfig {
 export const brand = {
   name: 'Flowmanic',
   domain: 'flowmanic.tech',
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://flowmanic.tech',
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.flowmanic.tech',
   tagline: 'Resumes that hiring software can read',
   shortTagline: 'We rewrite your resume so hiring software can read it. Finding matched jobs for you opens soon.',
   description:
