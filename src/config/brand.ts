@@ -21,7 +21,7 @@ export const brand = {
   domain: 'flowmanic.tech',
   url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.flowmanic.tech',
   tagline: 'Resumes that hiring software can read',
-  shortTagline: 'We rewrite your resume so hiring software can read it. Finding matched jobs for you opens soon.',
+  shortTagline: 'We rewrite your resume so hiring software can read it.',
   description:
     'We rewrite your resume so hiring software can read it. For freshers in India, ₹499. Start with the free check: no account, no upload.',
   supportEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@flowmanic.tech',
