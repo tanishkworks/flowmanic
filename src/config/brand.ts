@@ -16,6 +16,12 @@ export interface PlanConfig {
   checkoutUrl?: string;
 }
 
+/** Anything that is not a real-looking UPI ID, or the old placeholder, counts as empty. */
+export function cleanUpiId(raw: string): string {
+  const id = raw.trim();
+  return /^[a-z0-9._-]{2,256}@[a-z][a-z0-9]{1,63}$/i.test(id) && id.toLowerCase() !== 'flowmanic@upi' ? id : '';
+}
+
 export const brand = {
   name: 'Flowmanic',
   domain: 'flowmanic.tech',
@@ -35,8 +41,8 @@ export const brand = {
   location: 'India · Remote Operations',
   linkedinUrl: process.env.NEXT_PUBLIC_LINKEDIN_URL || 'https://www.linkedin.com/company/flowmanic/',
   xUrl: process.env.NEXT_PUBLIC_X_URL || '',
-  /** Empty until NEXT_PUBLIC_UPI_ID is set. Checkout stays closed while empty, so nobody pays a stranger. */
-  upiId: process.env.NEXT_PUBLIC_UPI_ID || '',
+  /** Only the server knows it (UPI_ID). Customers get it at checkout. While empty, nobody can pay by UPI. */
+  upiId: cleanUpiId(process.env.UPI_ID || process.env.NEXT_PUBLIC_UPI_ID || ''),
   upiPayeeName: process.env.NEXT_PUBLIC_UPI_PAYEE_NAME || 'Flowmanic',
   weeklySlotCap: 15,
   dailyApplicationPace: 'up to 40 a day',

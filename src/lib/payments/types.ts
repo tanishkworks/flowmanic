@@ -33,6 +33,8 @@ export interface CreateCheckoutSessionResult {
     amountInr: number;
     note: string;
     deepLink: string;
+    /** The same link as a QR code picture, for paying from a computer. */
+    qr: string;
   };
   /** What the browser needs to open Razorpay Checkout. Nothing here is secret. */
   razorpay?: {

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminConfigured, isAuthorizedAdmin } from '@/lib/auth';
 import { isCareersMode } from '@/config/siteMode';
+import { supabasePublicKey, supabaseUrl } from '@/lib/supabase/env';
 
 const LEGACY_AGENCY_PATHS = [
   '/services',
@@ -20,12 +21,10 @@ function isLegacyAgencyPath(pathname: string): boolean {
  * cannot save cookies themselves, so without this people get signed out after about an hour.
  */
 async function refreshSession(req: NextRequest): Promise<NextResponse> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   let res = NextResponse.next({ request: req });
-  if (!url || !anonKey) return res;
+  if (!supabaseUrl || !supabasePublicKey) return res;
 
-  const supabase = createServerClient(url, anonKey, {
+  const supabase = createServerClient(supabaseUrl, supabasePublicKey, {
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll(toSet) {

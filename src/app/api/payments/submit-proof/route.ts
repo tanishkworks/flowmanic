@@ -15,12 +15,13 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as SubmitProofBody;
     const orderId = String(body.order_id || '').trim();
-    const paymentRef = String(body.payment_reference || '').trim().slice(0, 100);
+    const paymentRef = String(body.payment_reference || '').replace(/\s/g, '');
     const proofPath = String(body.payment_proof_path || '').trim() || null;
 
-    if (!orderId || (!paymentRef && !proofPath)) {
+    // Bank apps print the UTR with spaces, and it is the only thing that can be matched against the bank
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^\d{12}$/.test(paymentRef)) {
       return NextResponse.json(
-        { error: 'Provide your order ID and either a UTR/transaction reference or payment screenshot.' },
+        { error: 'Enter the 12-digit reference (UTR) from your UPI app. It is in the details of the payment.' },
         { status: 400 },
       );
     }
@@ -50,11 +51,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'We are still checking your earlier payments. Please wait for those first.' }, { status: 429 });
     }
 
+    // One bank transfer pays for one order
+    const { count: used } = await admin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('payment_reference', paymentRef)
+      .in('status', ['pending_verification', 'paid', 'refunded']);
+    if (used) {
+      return NextResponse.json({ error: 'This reference was already used for another order. Check the 12 digits, or email us.' }, { status: 409 });
+    }
+
     // Customers can only move their OWN 'created' order to 'pending_verification'
     const { data, error } = await admin
       .from('orders')
       .update({
-        payment_reference: paymentRef || null,
+        payment_reference: paymentRef,
         payment_proof_path: proofPath,
         status: 'pending_verification',
       })

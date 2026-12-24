@@ -170,6 +170,29 @@ export default function AdminClient({
     }
   }
 
+  /** Marks a rewrite as done. The server checks the file is there and emails the customer. */
+  async function finish(f: FulfillmentRow) {
+    setBusyId(f.id);
+    setErr('');
+    setMsg('');
+    try {
+      const res = await fetch('/api/admin/fulfillments/ready', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: f.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error || 'That did not work. Please try again.');
+        return;
+      }
+      setFulfillments((prev) => prev.map((row) => (row.id === f.id ? (data.fulfillment as FulfillmentRow) : row)));
+      setMsg(data.emailed ? 'Done. The customer got an email.' : 'Done, but no email went out. Tell the customer yourself.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   /** Reads every box each time, so two quick saves cannot undo each other. */
   function saveNotes(f: FulfillmentRow, boxes: HTMLFieldSetElement) {
     const typed = Array.from(boxes.querySelectorAll('input'), (x) => x.value.trim());
@@ -446,7 +469,9 @@ export default function AdminClient({
                           id="ad-1"
                           value={selected.status}
                           onChange={(e) =>
-                            updateFulfillment(selected, { status: e.target.value as FulfillmentStatus })
+                            e.target.value === 'completed' && ['resume_remake', 'interview_bundle'].includes(selected.service_type)
+                              ? finish(selected)
+                              : updateFulfillment(selected, { status: e.target.value as FulfillmentStatus })
                           }
                         >
                           <option value="submitted">New</option>

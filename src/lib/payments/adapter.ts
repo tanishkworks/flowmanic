@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import qrcode from 'qrcode-generator';
 import { brand, planMap } from '@/config/brand';
 import { ordersOpen } from '@/config/siteMode';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/server';
@@ -19,9 +20,12 @@ import type {
  *   - 'hosted_link'  (Mode B: external hosted checkout URLs stored on plans.checkout_url)
  *   - 'upi_verified' (Mode C: dynamic UPI QR/ID + UTR/screenshot verification in /admin)
  *   - 'razorpay'     (Razorpay Checkout, paid orders are confirmed automatically)
+ *
+ * While Razorpay is chosen but its live keys are missing, customers pay by UPI if a UPI ID is set.
  */
-export function getActivePaymentMode(): PaymentMode {
+export function getActivePaymentMode(test = false): PaymentMode {
   const raw = (process.env.PAYMENT_PROVIDER || '').trim().toLowerCase();
+  if (raw === 'razorpay' && !test && !isRazorpayConfigured() && brand.upiId) return 'upi_verified';
   if (raw === 'gateway_api' || raw === 'hosted_link' || raw === 'upi_verified' || raw === 'razorpay') {
     return raw;
   }
@@ -30,8 +34,7 @@ export function getActivePaymentMode(): PaymentMode {
 
 /** False until real payment details are configured, so checkout never sends money to a placeholder. */
 export function isPaymentConfigured(hostedCheckoutUrl?: string | null, test = false): boolean {
-  const mode = getActivePaymentMode();
-  // Razorpay never falls back to UPI, so a half-finished setup stays closed
+  const mode = getActivePaymentMode(test);
   if (mode === 'razorpay') return isRazorpayConfigured(test);
   if (test) return false;
   // Without the webhook secret a payment could never be confirmed
@@ -51,7 +54,10 @@ export function checkoutFor(email: string | null | undefined, hostedCheckoutUrl?
   if (!isSupabaseAdminConfigured()) return null;
   if (ordersOpen) return isPaymentConfigured(hostedCheckoutUrl) ? 'live' : null;
   const team = Boolean(email && brand.adminEmails.includes(email.toLowerCase()));
-  return team && isPaymentConfigured(null, true) ? 'test' : null;
+  if (!team) return null;
+  if (isPaymentConfigured(null, true)) return 'test';
+  // UPI has no practice mode, so the team can try the real thing before opening
+  return brand.upiId && getActivePaymentMode() === 'upi_verified' ? 'live' : null;
 }
 
 function buildUpiDeepLink(params: { upiId: string; payeeName: string; amountInr: number; note: string }): string {
@@ -62,7 +68,15 @@ function buildUpiDeepLink(params: { upiId: string; payeeName: string; amountInr:
     cu: 'INR',
     tn: params.note,
   });
-  return `upi://pay?${qs.toString()}`;
+  // Some UPI apps show a plus sign where a space should be
+  return `upi://pay?${qs.toString().replace(/\+/g, '%20')}`;
+}
+
+function qrPicture(text: string): string {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createDataURL(6, 24);
 }
 
 function timingSafeHexEqual(a: string, b: string): boolean {
@@ -255,8 +269,9 @@ const upiVerifiedAdapter: PaymentAdapter = {
         amountInr: input.amountInr,
         note,
         deepLink,
+        qr: qrPicture(deepLink),
       },
-      message: 'Pay the exact amount to this UPI ID, then enter your 12-digit UTR or upload the payment screenshot below. You can also come back to this step from your dashboard.',
+      message: 'Pay the exact amount, then send us the 12-digit reference (UTR) your UPI app shows after paying. A person checks each payment by hand before work starts. You can come back to this step from your dashboard.',
     };
   },
 

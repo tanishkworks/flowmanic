@@ -262,3 +262,15 @@ test('keys in the wrong box keep the shop closed', async () => {
   process.env.RAZORPAY_KEY_ID = 'rzp_live_key';
   assert.equal(isRazorpayConfigured(), true);
 });
+
+test('UPI steps in only when Razorpay has no live keys, and never with a bad UPI ID', async () => {
+  const { cleanUpiId } = await import('../src/config/brand');
+  assert.equal(cleanUpiId(' some.name@oksbi '), 'some.name@oksbi');
+  for (const bad of ['', 'flowmanic@upi', 'FLOWMANIC@UPI', 'name', 'a b@oksbi', 'x@y.com']) assert.equal(cleanUpiId(bad), '');
+  const { getPaymentAdapter } = await load();
+  const s = await getPaymentAdapter('upi_verified').createCheckoutSession({
+    orderId: randomUUID(), planSlug: 'resume_remake', planName: 'Resume rewrite', amountInr: 499, currency: 'INR', userId: USER, userEmail: 'a@t.test', returnUrl: '',
+  });
+  assert.match(s.upi!.deepLink, /am=499&cu=INR/);
+  assert.match(s.upi!.qr, /^data:image\/gif;base64,/);
+});

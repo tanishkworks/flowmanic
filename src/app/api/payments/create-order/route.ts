@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { brand, isPlanOpen, planMap } from '@/config/brand';
-import { checkoutFor, getPaymentAdapter } from '@/lib/payments/adapter';
+import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
 import { RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const adapter = getPaymentAdapter();
+    const adapter = getPaymentAdapter(getActivePaymentMode(open === 'test'));
     const intakeData: IntakeData = body.intake_data || {};
     // Files are named by the browser, so only accept one from this customer's own folder
     const resumePath = intakeData.resume_path ? String(intakeData.resume_path) : '';

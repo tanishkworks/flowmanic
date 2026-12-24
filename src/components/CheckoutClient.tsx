@@ -235,8 +235,8 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
     e.preventDefault();
     if (!createdOrderId) return;
     setError('');
-    if (!utr.trim() && !proofFile) {
-      setError('Enter your 12-digit UTR / transaction ID or upload your payment screenshot.');
+    if (!/^\d{12}$/.test(utr.replace(/\s/g, ''))) {
+      setError('Enter the 12-digit reference (UTR) from your UPI app. It is in the details of the payment.');
       return;
     }
 
@@ -298,7 +298,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
               ? 'is confirmed. Open your dashboard to see what happens next.'
               : payStatus === 'confirming'
                 ? 'will update by itself when the bank confirms, usually within a few minutes. Please do not pay again.'
-                : 'is waiting for us to confirm the transfer. After that we start work, and you can follow it in your dashboard.'}
+                : 'is waiting for a person to check your payment. We start work after that, and you can follow it in your dashboard. Please do not pay again.'}
           </p>
           <div className="btn-row">
             <Link className="btn btn-black" href="/dashboard">
@@ -481,10 +481,16 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
                   <span>UPI ID: {checkoutInfo.upi.upiId}</span>
                   <span>{formatInr(checkoutInfo.upi.amountInr)}</span>
                 </div>
-                <div>
-                  <a className="btn btn-black" href={checkoutInfo.upi.deepLink}>
-                    Open my UPI app
-                  </a>
+                <div className="upi-pay">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={checkoutInfo.upi.qr} alt="QR code to pay with any UPI app" width={190} height={190} />
+                  <div>
+                    <p>Scan this with any UPI app. The amount is already filled in. Your app may show the account holder’s name instead of Flowmanic.</p>
+                    <p>On this phone already?</p>
+                    <a className="btn btn-black" href={checkoutInfo.upi.deepLink}>
+                      Open my UPI app
+                    </a>
+                  </div>
                 </div>
               </>
             ) : null}
@@ -505,18 +511,21 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
             ) : (
             <form className="form" onSubmit={onSubmitProof} style={{ marginTop: 8 }}>
               <div className="field full">
-                <label htmlFor="utr-input">UTR or transaction reference</label>
+                <label htmlFor="utr-input">12-digit reference (UTR)</label>
                 <input
                   id="utr-input"
                   type="text"
-                  placeholder="e.g. 435198201234"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  required
+                  placeholder="435198201234"
                   value={utr}
                   onChange={(e) => setUtr(e.target.value)}
                 />
               </div>
               <div className="field full">
                 <label htmlFor="proof-file">
-                  Payment screenshot <em>(optional if you enter the UTR)</em>
+                  Payment screenshot <em>(optional)</em>
                 </label>
                 <div className="file-drop" style={{ background: '#fff' }}>
                   <input

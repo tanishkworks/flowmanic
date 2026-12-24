@@ -1,6 +1,7 @@
 import { track } from '@vercel/analytics/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { brand, planMap } from '@/config/brand';
+import { brand, formatInr, planMap } from '@/config/brand';
+import { emailCustomer, paidEmail } from '@/lib/customer-mail';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import type { OrderRow, PlanSlug } from '@/lib/supabase/types';
 
@@ -63,6 +64,9 @@ export async function markOrderPaidAndCreateFulfillment(
       const { data: now } = await admin.from('orders').select('status').eq('id', order.id).maybeSingle();
       if (now?.status !== 'paid') return { ok: false, error: 'The order changed while it was being confirmed.' };
     } else {
+      const { data: customer } = await admin.from('profiles').select('email').eq('id', order.user_id).maybeSingle();
+      const [subject, lines] = paidEmail(order.id, planMap[order.plan_slug as PlanSlug]?.name ?? 'your order', formatInr(order.amount_inr), Boolean(order.intake_data?.resume_path));
+      await emailCustomer(customer?.email, subject, lines);
       // Counts sales. Only the plan name goes out, nothing about the customer.
       if (order.payment_provider !== 'razorpay_test') await track('order_paid', { plan: String(order.plan_slug) }).catch(() => undefined);
     }

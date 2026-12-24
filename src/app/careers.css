@@ -311,3 +311,7 @@
 
 /* The page's own scrollbar sits outside <body>, so it needs its colour here */
 html:has(body.careers) { --blue: #111111; --blue-deep: #000000; }
+.careers .upi-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
+.careers .upi-pay img { background: #fff; image-rendering: pixelated; }
+.careers .upi-pay > div { flex: 1 1 240px; }
+.careers .upi-pay p { margin: 0 0 8px; max-width: 34ch; }

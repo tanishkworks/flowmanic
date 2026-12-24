@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CheckoutClient from '@/components/CheckoutClient';
 import { brand, planMap, type PlanSlug } from '@/config/brand';
-import { checkoutFor, getPaymentAdapter } from '@/lib/payments/adapter';
+import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
 import { RAZORPAY, RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
@@ -42,7 +42,11 @@ async function loadUnpaidOrder(
   const test = open === 'test';
   const provider = test ? RAZORPAY_TEST : RAZORPAY;
 
-  const adapter = getPaymentAdapter();
+  // An order started by UPI is finished by UPI, because that money may already be on its way
+  const byUpi = order.payment_provider === 'upi_verified' && Boolean(brand.upiId);
+  const adapter = getPaymentAdapter(byUpi ? 'upi_verified' : getActivePaymentMode(test));
+  // An order started with a payment service that is off now cannot be paid. The customer places a new one.
+  if (adapter.mode === 'upi_verified' && !byUpi) return null;
   const session = (providerOrderId?: string | null) =>
     adapter.createCheckoutSession({
       orderId: order.id,

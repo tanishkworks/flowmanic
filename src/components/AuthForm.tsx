@@ -21,7 +21,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(
-    searchParams.get('error') === 'link' ? 'That link has expired or was already used. Sign in, or ask for a new one.' : '',
+    searchParams.get('error') === 'link' ? 'If you just confirmed your email, it worked: sign in below. If you wanted a new password, open the link in the same browser you asked from, or ask for a new one.' : '',
   );
   const [message, setMessage] = useState('');
 
@@ -69,7 +69,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
           router.refresh();
           return;
         }
-        setMessage('Account created. Check your email and click the link to confirm it.');
+        setMessage('Check your email and press the link to confirm it. It comes from Flowmanic and may be in spam. Already have an account with this email? Sign in instead.');
       } else if (mode === 'update') {
         const { error: err } = await supabase.auth.updateUser({ password });
         if (err) {

@@ -19,6 +19,7 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
   const [post, setPost] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -26,6 +27,7 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
     if (!file) return;
     setError('');
     setResume(null);
+    setCopied(false);
     if (!/\.(pdf|docx)$/i.test(file.name)) {
       setError('Please choose a PDF or a .docx Word file. For an old .doc file, open it in Word and save it as .docx first.');
       return;
@@ -48,6 +50,18 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
 
   const findings = resume ? checkResume(resume) : [];
   const toFix = findings.filter((f) => f.level !== 'ok').length;
+
+  async function copyFixes() {
+    const list = findings
+      .filter((f) => f.level !== 'ok')
+      .map((f, i) => [`${i + 1}. ${f.title}`, f.detail, ...(f.examples ?? []).map((x) => `   "${x}"`)].join('\n'));
+    try {
+      await navigator.clipboard.writeText(list.join('\n\n'));
+      setCopied(true);
+    } catch {
+      setError('Your browser did not allow copying. Select the list above and copy it instead.');
+    }
+  }
   const match = resume && post.trim() ? matchJobPost(resume.text, post) : null;
 
   return (
@@ -111,6 +125,13 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
           </section>
 
           <section className={s.offer}>
+            {toFix > 0 ? (
+              <p>
+                <button type="button" className="btn btn-ghost" onClick={copyFixes}>
+                  {copied ? 'Copied' : 'Copy my fix list'}
+                </button>
+              </p>
+            ) : null}
             <h3>{toFix === 0 ? 'You may not need us' : 'Fix it yourself, or have it rewritten'}</h3>
             <p>
               {toFix === 0
@@ -122,10 +143,16 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
                 Get my resume rewritten
               </Link>
             ) : (
-              <p>
-                Orders open soon. Write to <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a> and we will tell
-                you when.
-              </p>
+              <>
+                <p>Orders are not open yet, so you cannot pay today. We can email you once when they open.</p>
+                <a
+                  className="btn btn-black"
+                  href={`mailto:${brand.supportEmail}?subject=${encodeURIComponent('Tell me when the resume rewrite opens')}&body=${encodeURIComponent('Please email me when I can order the resume rewrite. The role I want: ')}`}
+                  onClick={() => track('rewrite_notify_pressed')}
+                >
+                  Tell me when it opens
+                </a>
+              </>
             )}
           </section>
         </>
