@@ -415,7 +415,7 @@ export async function sendTestAlert(env: Env, fetchFn: typeof fetch = fetch, tim
       'alert_email', 'Email',
       ask(io, 'https://api.resend.com/emails', { Authorization: `Bearer ${val(env, 'RESEND_API_KEY')}` }, {
         from: env.RESEND_FROM || 'Flowmanic <hello@flowmanic.tech>',
-        to: [env.NOTIFICATION_EMAIL || 'hello@flowmanic.tech'],
+        to: [env.ORDER_ALERT_EMAIL || env.NOTIFICATION_EMAIL || 'hello@flowmanic.tech'],
         subject,
         text,
       }),
