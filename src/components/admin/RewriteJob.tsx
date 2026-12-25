@@ -299,7 +299,7 @@ export default function RewriteJob({ job: loaded }: { job: Job }) {
               {planMap[job.plan].name}. {job.since}.
             </p>
           </div>
-          {job.left !== null ? <span className={`status-pill ${job.left < 0 ? 'is-err' : 'is-soft'}`}>{dueText(job.left)}</span> : <span className="status-pill is-soft">{job.unpaid ?? STATUS_TEXT[job.group === 'finished' ? 'completed' : job.status]}</span>}
+          {job.left !== null ? <span className={`status-pill ${job.left < 0 ? 'is-err' : 'is-soft'}`}>{dueText(job.left)}</span> : <span className="status-pill is-soft">{job.unpaid ?? (job.noResume && !justDone ? 'Waiting for resume' : null) ?? STATUS_TEXT[job.group === 'finished' ? 'completed' : job.status]}</span>}
         </div>
         {job.unpaid ? <p>This order {job.unpaid === 'Refunded' ? 'was refunded' : 'is not paid'}. There is no work to do, and nothing here can be changed.</p> : null}
         {upkeep && job.group !== 'finished' ? <Status job={job} /> : null}

@@ -10,6 +10,8 @@ export interface QueueItem {
   group: Group;
   /** Hours until the promise runs out. Null when nothing is owed. */
   left: number | null;
+  /** Paid, but the customer has not sent a resume yet. */
+  noResume: boolean;
   /** Set when the order is no longer paid, so there is nothing to do. */
   unpaid: 'Refunded' | 'Not paid' | null;
   trial: boolean;
@@ -26,6 +28,8 @@ export interface Job {
   group: Group;
   left: number | null;
   since: string;
+  /** Paid, but the customer has not sent a resume yet. */
+  noResume: boolean;
   /** Set when the order is no longer paid, so there is nothing to do. */
   unpaid: 'Refunded' | 'Not paid' | null;
   facts: [string, string][];

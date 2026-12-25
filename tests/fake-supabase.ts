@@ -50,6 +50,9 @@ export function fakeSupabase(tables: Record<string, Row[]>, unique: Record<strin
       eq: (c: string, v: unknown) => (tests.push((r) => r[c] === v), q),
       neq: (c: string, v: unknown) => (tests.push((r) => r[c] !== v), q),
       in: (c: string, v: unknown[]) => (tests.push((r) => v.includes(r[c])), q),
+      not: (c: string, op: string, v: string | null) => (
+        tests.push((r) => (op === 'is' ? (r[c] ?? null) !== v : !String(r[c] ?? '').startsWith(String(v).replace(/%$/, '')))), q
+      ),
       is: (c: string, v: null) => (tests.push((r) => (r[c] ?? null) === v), q),
       maybeSingle: async () => {
         const res = run();

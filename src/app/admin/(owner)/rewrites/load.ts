@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Job, QueueItem } from '@/components/admin/RewriteTypes';
 import { dayTime, hoursLeft } from '@/components/admin/ui';
 import { planMap } from '@/config/brand';
-import { cleanIntake, groupOf, isId, pathOf, promise } from '@/lib/admin/rewrites';
+import { cleanIntake, groupOf, isId, needsResume, pathOf, promise } from '@/lib/admin/rewrites';
 import { isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, OrderRow, ProfileRow } from '@/lib/supabase/types';
 
@@ -29,7 +29,8 @@ async function byIds<T extends { id: string }>(admin: SupabaseClient, table: str
 
 export async function loadQueue(admin: SupabaseClient): Promise<{ items: QueueItem[]; openCut: number; doneCut: number }> {
   const columns = 'id,user_id,order_id,service_type,status,created_at,delivered_resume_path,applications_completed,intake_data';
-  const list = () => admin.from('service_fulfillments').select(columns, { count: 'exact' });
+  // Work always belongs to an order. Anything else is not from the shop.
+  const list = () => admin.from('service_fulfillments').select(columns, { count: 'exact' }).not('order_id', 'is', null);
   const [open, done] = await Promise.all([
     list().neq('status', 'completed').order('created_at', { ascending: true }).limit(OPEN_LIMIT),
     list().eq('status', 'completed').order('updated_at', { ascending: false }).limit(DONE_LIMIT),
@@ -47,6 +48,7 @@ export async function loadQueue(admin: SupabaseClient): Promise<{ items: QueueIt
     const intake = cleanIntake(f.intake_data);
     const group = groupOf(f, order);
     const { from, hours } = promise(f, order);
+    const noResume = group === 'todo' && needsResume(f, order);
     return {
       id: f.id,
       name: p?.full_name || intake.full_name || p?.email || 'Customer',
@@ -54,13 +56,14 @@ export async function loadQueue(admin: SupabaseClient): Promise<{ items: QueueIt
       role: intake.target_role || 'no role given',
       status: f.status,
       group,
-      left: group === 'todo' ? hoursLeft(from, hours) : null,
+      left: group === 'todo' && !noResume ? hoursLeft(from, hours) : null,
+      noResume,
       unpaid: unpaid(order),
       trial: !!order && isTrialOrder(order),
     };
   });
-  // Most urgent first. The finished ones keep their order, newest first.
-  const todo = items.filter((x) => x.group === 'todo').sort((a, b) => a.left! - b.left!);
+  // Most urgent first, then those that wait for the customer's resume. The finished ones keep their order, newest first.
+  const todo = items.filter((x) => x.group === 'todo').sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || 0);
   return {
     items: [...todo, ...items.filter((x) => x.group !== 'todo')],
     openCut: Math.max(0, (open.count ?? 0) - open.data.length),
@@ -85,6 +88,7 @@ export async function loadJob(admin: SupabaseClient, id: string): Promise<Job | 
   const intake = cleanIntake(f.intake_data);
   const group = groupOf(f, order);
   const { from, hours } = promise(f, order);
+  const noResume = group === 'todo' && needsResume(f, order);
 
   return {
     id: f.id,
@@ -95,7 +99,8 @@ export async function loadJob(admin: SupabaseClient, id: string): Promise<Job | 
     plan: f.service_type,
     status: f.status,
     group,
-    left: group === 'todo' ? hoursLeft(from, hours) : null,
+    left: group === 'todo' && !noResume ? hoursLeft(from, hours) : null,
+    noResume,
     since: order?.paid_at ? `Paid ${dayTime(order.paid_at)}` : `Asked ${dayTime(f.created_at)}`,
     unpaid: unpaid(order),
     facts: [

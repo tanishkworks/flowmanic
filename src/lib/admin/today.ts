@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { ago, dueText, hoursLeft } from '@/components/admin/ui';
 import { formatInr } from '@/config/brand';
 import { byIds, countOf, nameOf, type Person, planName, readAll, rows } from '@/lib/admin/orders';
-import { groupOf, promise } from '@/lib/admin/rewrites';
+import { groupOf, needsResume, promise } from '@/lib/admin/rewrites';
 import { incomeInr, isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, OrderRow } from '@/lib/supabase/types';
 
@@ -39,7 +39,7 @@ export interface Task {
 
 /** Late rewrites first, then payments, then the other rewrites. Late work can never push every payment off the list. */
 export function nextToDo(tasks: readonly Task[], max = 6): Task[] {
-  const inOrder = (list: Task[]) => list.sort((a, b) => a.at - b.at);
+  const inOrder = (list: Task[]) => list.sort((a, b) => (a.at === b.at ? 0 : a.at - b.at));
   const late = inOrder(tasks.filter((t) => t.kind === 'rewrite' && t.late));
   const payments = inOrder(tasks.filter((t) => t.kind === 'payment'));
   const rest = inOrder(tasks.filter((t) => t.kind === 'rewrite' && !t.late));
@@ -57,8 +57,8 @@ export function headline(payments: number | null, rewrites: number | null): stri
 
 type Order = Pick<OrderRow, 'id' | 'user_id' | 'plan_slug' | 'amount_inr' | 'payment_provider' | 'status' | 'created_at' | 'paid_at'>;
 const ORDER = 'id,user_id,plan_slug,amount_inr,payment_provider,status,created_at,paid_at';
-type Work = Pick<FulfillmentRow, 'id' | 'user_id' | 'order_id' | 'service_type' | 'status' | 'delivered_resume_path' | 'applications_completed' | 'created_at' | 'updated_at'>;
-const WORK = 'id,user_id,order_id,service_type,status,delivered_resume_path,applications_completed,created_at,updated_at';
+type Work = Pick<FulfillmentRow, 'id' | 'user_id' | 'order_id' | 'service_type' | 'status' | 'delivered_resume_path' | 'applications_completed' | 'intake_data' | 'created_at' | 'updated_at'>;
+const WORK = 'id,user_id,order_id,service_type,status,delivered_resume_path,applications_completed,intake_data,created_at,updated_at';
 const people = async (admin: SupabaseClient, list: { user_id: string }[]) =>
   new Map((await byIds<Person>(admin, 'profiles', 'id,full_name,email', 'id', list.map((x) => x.user_id))).map((p) => [p.id, p]));
 
@@ -87,16 +87,18 @@ async function readPayments(admin: SupabaseClient, now: number) {
 export const readRewrites = cache(async (admin: SupabaseClient) => {
   const now = Date.now();
   const open = await readAll<Work>((a, b) =>
-    admin.from('service_fulfillments').select(WORK).in('service_type', ['resume_remake', 'interview_bundle', 'free_audit']).neq('status', 'completed').order('created_at').order('id').range(a, b),
+    admin.from('service_fulfillments').select(WORK).in('service_type', ['resume_remake', 'interview_bundle']).not('order_id', 'is', null).neq('status', 'completed').order('created_at').order('id').range(a, b),
   );
   const orders = new Map((await byIds<Order>(admin, 'orders', ORDER, 'id', open.map((f) => f.order_id))).map((o) => [o.id, o]));
   const due = open
     .filter((f) => groupOf(f, orders.get(f.order_id ?? '')) === 'todo')
     .map((f) => {
-      const { from, hours } = promise(f, orders.get(f.order_id ?? ''));
+      const order = orders.get(f.order_id ?? '');
+      const { from, hours } = promise(f, order);
+      if (needsResume(f, order)) return { ...f, at: Infinity, left: null };
       return { ...f, at: Date.parse(from) + hours * 3_600_000, left: hoursLeft(from, hours, now) };
     })
-    .sort((a, b) => a.at - b.at);
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at));
   const first = due.slice(0, 6);
   const who = await people(admin, first);
   const tasks = first.map(
@@ -104,13 +106,13 @@ export const readRewrites = cache(async (admin: SupabaseClient) => {
       kind: 'rewrite',
       id: f.id,
       title: `Deliver to ${nameOf(who.get(f.user_id))}`,
-      detail: `${planName(f.service_type)}, ${dueText(f.left)}`,
+      detail: `${planName(f.service_type)}, ${f.left === null ? 'waiting for their resume' : dueText(f.left)}`,
       href: `/admin/rewrites?id=${f.id}`,
-      late: f.left < 0,
+      late: f.left !== null && f.left < 0,
       at: f.at,
     }),
   );
-  return { count: due.length, late: due.filter((f) => f.left < 0).length, tasks };
+  return { count: due.length, late: due.filter((f) => f.left !== null && f.left < 0).length, tasks };
 });
 
 export const CHART_DAYS = 14;

@@ -30,7 +30,7 @@ export default async function RewritesPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>Rewrites</h1>
           <p>
-            Each customer is promised their files within {brand.remakeTurnaroundHours} hours of paying.
+            Each customer is promised their files within {brand.remakeTurnaroundHours} hours of a confirmed payment and their resume.
             {late ? ` ${late} ${late === 1 ? 'is' : 'are'} late.` : ''}
           </p>
         </div>

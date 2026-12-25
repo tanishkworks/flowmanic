@@ -18,6 +18,7 @@ function Pill({ x }: { x: QueueItem }) {
   const { pending } = useLinkStatus();
   if (pending) return <span className="status-pill">Opening...</span>;
   if (x.unpaid) return <span className="status-pill is-warn">{x.unpaid}</span>;
+  if (x.noResume) return <span className="status-pill is-warn">Waiting for resume</span>;
   if (x.left !== null) return <span className={`status-pill ${x.left < 0 ? 'is-err' : 'is-soft'}`}>{dueText(x.left)}</span>;
   return <span className="status-pill is-soft">{x.group === 'finished' ? 'Finished' : STATUS_TEXT[x.status]}</span>;
 }

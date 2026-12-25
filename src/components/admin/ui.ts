@@ -16,7 +16,7 @@ export function ago(iso: string, now = Date.now()): string {
   return days < 7 ? `${days} ${days === 1 ? 'day' : 'days'} ago` : day(iso);
 }
 
-/** A rewrite is promised within 48 hours of payment. Negative hours mean late. */
+/** A rewrite is promised within 48 hours of the payment and the resume. Negative hours mean late. */
 export function hoursLeft(from: string, promisedHours: number, now = Date.now()): number {
   return Math.floor((new Date(from).getTime() + promisedHours * HOUR - now) / HOUR);
 }

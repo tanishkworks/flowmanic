@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { brand, isPlanOpen, planMap } from '@/config/brand';
+import { isCustomerFile } from '@/lib/admin/rewrites';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { couponUses, rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 import type { IntakeData, PlanSlug } from '@/lib/supabase/types';
@@ -92,6 +94,10 @@ export async function POST(req: Request) {
       );
     }
 
+    if (await rewritesFull(admin, planSlug)) {
+      return NextResponse.json({ error: 'We are full right now, so we cannot promise your rewrite on time. Please try again in a day or two. You have not paid anything.' }, { status: 409 });
+    }
+
     // Optional DB-backed coupon validation
     let appliedCoupon: string | null = null;
     const rawCoupon = (body.coupon_code || '').trim().toUpperCase();
@@ -105,7 +111,7 @@ export async function POST(req: Request) {
 
       if (coupon) {
         const notExpired = !coupon.expires_at || new Date(coupon.expires_at).getTime() > Date.now();
-        const withinUses = coupon.max_uses == null || coupon.used_count < coupon.max_uses;
+        const withinUses = coupon.max_uses == null || (await couponUses(admin, rawCoupon, coupon.used_count)) < coupon.max_uses;
         const meetsMin = authoritativeAmount >= (coupon.min_order_inr || 0);
 
         if (notExpired && withinUses && meetsMin) {
@@ -116,7 +122,7 @@ export async function POST(req: Request) {
           authoritativeAmount = Math.max(1, authoritativeAmount - discount);
           appliedCoupon = rawCoupon;
         } else {
-          return NextResponse.json({ error: 'Coupon code is expired or not eligible.' }, { status: 400 });
+          return NextResponse.json({ error: 'This coupon code has expired or is already used. If you started an order with it, finish that one from your dashboard.' }, { status: 400 });
         }
       } else {
         return NextResponse.json({ error: 'Coupon code not found.' }, { status: 400 });
@@ -135,6 +141,12 @@ export async function POST(req: Request) {
     const resumePath = intakeData.resume_path || '';
     if (resumePath && (!resumePath.startsWith(`${user.id}/uploads/`) || resumePath.includes('..'))) {
       return NextResponse.json({ error: 'Please upload your resume again.' }, { status: 400 });
+    }
+
+    // A resume saved in the dashboard earlier counts too
+    if (!resumePath) {
+      const { data: saved } = await admin.from('profiles').select('current_resume_path').eq('id', user.id).maybeSingle();
+      if (isCustomerFile(user.id, saved?.current_resume_path)) intakeData.resume_path = saved.current_resume_path;
     }
 
     // Ensure profile row exists before creating order FK

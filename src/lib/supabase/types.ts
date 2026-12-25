@@ -46,6 +46,12 @@ export interface IntakeData {
   naukri_profile_url?: string;
   notes?: string;
   resume_path?: string | null;
+  /** Set by the server when the resume came after the order. */
+  resume_received_at?: string;
+  /** Set by the server: when the team last heard about a new resume. */
+  resume_told_at?: string;
+  /** Set by the server: how often a payment reference was sent. */
+  reference_tries?: string;
 }
 
 export interface OrderRow {

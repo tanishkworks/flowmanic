@@ -20,7 +20,7 @@ export default function TermsPage() {
         </h1>
         <div className="prose-block">
           <p>
-            Last updated: 24 December 2026. These terms apply when you create an account or buy a service on {brand.name}{' '}
+            Last updated: 25 December 2026. These terms apply when you create an account or buy a service on {brand.name}{' '}
             ({brand.domain}).
           </p>
 
@@ -39,7 +39,8 @@ export default function TermsPage() {
           <p>
             Everything is delivered online, in your dashboard. Nothing is shipped and there is no delivery charge. The
             resume check shows its result at once. A rewrite arrives within {brand.remakeTurnaroundHours} hours of
-            receiving your details.
+            your payment being confirmed and your resume reaching us, whichever is later. A person checks each UPI payment
+            within {brand.paymentCheckHours} hours.
           </p>
 
           <h2>3. No promise of a job</h2>

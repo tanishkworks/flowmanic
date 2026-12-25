@@ -9,7 +9,7 @@ import type { OrderStatus } from '@/lib/supabase/types';
 import { shortId } from './ui';
 import css from './orders.module.css';
 
-type Step = 'approve' | 'work' | 'reject' | 'refund';
+type Step = 'approve' | 'enter' | 'work' | 'reject' | 'refund';
 interface Ask {
   step: Step;
   order: OrderView;
@@ -87,12 +87,12 @@ export default function OrdersBoard({ waiting, orders, q, status }: Props) {
     setNote({
       text:
         step === 'reject' ? (
-          `The payment from ${order.name} was rejected. The order is now marked "Failed".`
+          `The payment from ${order.name} was rejected. ${emailed ? 'They got an email that asks for the right reference.' : 'No email went out, so write to them yourself.'}`
         ) : step === 'refund' ? (
-          `The order from ${order.name} is marked as refunded, and its work has stopped.`
+          `The order from ${order.name} is marked as refunded, and its work has stopped. ${emailed === undefined ? '' : emailed ? 'They got an email.' : 'No email went out, so write to them yourself.'}`
         ) : (
           <>
-            {step !== 'approve'
+            {step === 'work'
               ? `The work for ${order.name} was created.`
               : emailed === false
                 ? `The payment from ${order.name} is approved, but no email went out. Write to them yourself.`
@@ -258,6 +258,9 @@ function Waiting({ order: o, onAsk, onProof }: { order: OrderView; onAsk: (s: St
         ) : (
           <span className="adm-quiet">No screenshot sent</span>
         )}
+        <button type="button" className="pt-link" onClick={() => onAsk('refund')}>
+          I sent the money back
+        </button>
       </div>
     </li>
   );
@@ -385,6 +388,7 @@ function Next({ order: o, onAsk, onProof }: { order: OrderView; onAsk: (s: Step)
         </button>
       ) : null}
       {o.status === 'paid' ? button('refund', 'Mark refunded') : null}
+      {o.status === 'created' && !o.razorpay ? button('enter', 'Enter their payment') : null}
       {o.status === 'created' ? <span className="adm-quiet">Waiting for the customer to pay</span> : null}
     </>
   );
@@ -395,6 +399,7 @@ function Confirm({ step, order: o, onClose, onDone }: Ask & { onClose: () => voi
   const box = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reference, setReference] = useState('');
   useEffect(() => {
     const d = box.current;
     if (d && !d.open) d.showModal();
@@ -407,15 +412,20 @@ function Confirm({ step, order: o, onClose, onDone }: Ask & { onClose: () => voi
       text: 'Look in your bank or UPI app, not only at the screenshot. When you approve, the customer gets an email and the work starts.',
       yes: 'Yes, approve payment',
     },
+    enter: {
+      title: `Enter the payment of ${money} from ${o.name}`,
+      text: 'For a customer who paid but never sent the reference. Find the payment in your bank or UPI app first and copy its 12-digit reference (UTR). The payment is approved, the customer gets an email and the work starts.',
+      yes: 'Approve this payment',
+    },
     work: { title: `Create the work for ${o.name}?`, text: `This order is paid, but no work was made for it. This adds "${o.plan}" to your list. The customer gets no new email.`, yes: 'Create the work' },
     reject: {
       title: `Reject the payment of ${money} from ${o.name}?`,
-      text: 'Do this only if the money is not in your account. The customer gets no email about it, so write to them yourself. If the money arrives later, you can still approve this order under "All orders".',
+      text: 'Do this only if the money is not in your account. The customer gets an email that asks them to check the reference. If the money arrives later, you can still approve this order under "All orders".',
       yes: 'Reject payment',
     },
     refund: {
       title: `Have you sent ${money} back to ${o.name}?`,
-      text: `Send the money back first${o.razorpay ? ', in Razorpay' : ', from your bank or UPI app'}. This button only marks the order as refunded and stops its work. It does not move any money, and you cannot undo it here.`,
+      text: `Send the money back first${o.razorpay ? ', in Razorpay' : ', from your bank or UPI app'}. This button marks the order as refunded, stops its work and emails the customer. It does not move any money, and you cannot undo it here.`,
       yes: 'Yes, mark refunded',
     },
   };
@@ -424,7 +434,7 @@ function Confirm({ step, order: o, onClose, onDone }: Ask & { onClose: () => voi
   async function yes() {
     setBusy(true);
     setError('');
-    const res = await (step === 'approve' || step === 'work' ? send('approve', { order_id: o.id }) : send('close', { order_id: o.id, action: step }));
+    const res = await (step === 'approve' || step === 'work' ? send('approve', { order_id: o.id }) : step === 'enter' ? send('approve', { order_id: o.id, reference }) : send('close', { order_id: o.id, action: step }));
     if (res.error) {
       setError(res.error);
       setBusy(false);
@@ -452,6 +462,12 @@ function Confirm({ step, order: o, onClose, onDone }: Ask & { onClose: () => voi
       <h2 id="ask-h">{w.title}</h2>
       {step === 'approve' ? <Repeated order={o} /> : null}
       <p id="ask-p">{w.text}</p>
+      {step === 'enter' ? (
+        <div className="field">
+          <label htmlFor="ask-utr">12-digit reference (UTR)</label>
+          <input id="ask-utr" type="text" inputMode="numeric" autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
+        </div>
+      ) : null}
       <div aria-live="assertive">{error ? <div className="notice-box is-err">{error}</div> : null}</div>
       <div className="adm-acts">
         <button type="button" className="btn btn-black" disabled={busy} onClick={yes}>

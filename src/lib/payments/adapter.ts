@@ -271,7 +271,7 @@ const upiVerifiedAdapter: PaymentAdapter = {
         deepLink,
         qr: qrPicture(deepLink),
       },
-      message: 'Pay the exact amount, then send us the 12-digit reference (UTR) your UPI app shows after paying. A person checks each payment by hand before work starts. You can come back to this step from your dashboard.',
+      message: `Pay the exact amount, then send us the 12-digit reference (UTR) your UPI app shows after paying. A person checks it within ${brand.paymentCheckHours} hours, and your rewrite starts then. You can come back to this step from your dashboard.`,
     };
   },
 

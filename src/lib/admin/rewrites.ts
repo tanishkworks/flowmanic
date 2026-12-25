@@ -31,9 +31,13 @@ export function groupOf(f: Work, order: Paid): Group {
   return 'todo';
 }
 
-/** When the clock started, and how many hours were promised. */
-export const promise = (f: Pick<Work, 'service_type' | 'created_at'>, order: Paid) => ({
-  from: order?.paid_at || f.created_at,
+/** A paid rewrite cannot start without the customer's resume, so its time does not run yet. */
+export const needsResume = (f: Pick<FulfillmentRow, 'service_type' | 'intake_data' | 'delivered_resume_path'>, order: Paid): boolean =>
+  isRewrite(f.service_type) && order?.status === 'paid' && !f.delivered_resume_path && !f.intake_data?.resume_path;
+
+/** When the clock started, and how many hours were promised. It starts when we have both the payment and the resume. */
+export const promise = (f: Pick<Work, 'service_type' | 'created_at'> & { intake_data?: IntakeData | null }, order: Paid) => ({
+  from: [order?.paid_at || f.created_at, f.intake_data?.resume_received_at].filter((x): x is string => !!x && !Number.isNaN(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0],
   // Free checks made by hand were promised within a day
   hours: f.service_type === 'free_audit' ? 24 : brand.remakeTurnaroundHours,
 });

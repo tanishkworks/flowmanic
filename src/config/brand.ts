@@ -47,6 +47,10 @@ export const brand = {
   weeklySlotCap: 15,
   dailyApplicationPace: 'up to 40 a day',
   remakeTurnaroundHours: 48,
+  /** How long a person may take to check a UPI payment. */
+  paymentCheckHours: 24,
+  /** Checkout pauses at this many undelivered rewrites, so the promised time stays possible. */
+  openRewriteCap: 5,
   keywords: [
     'Flowmanic',
     'flowmanic.tech',
@@ -86,7 +90,7 @@ export const plans: PlanConfig[] = [
     name: 'Resume rewrite',
     shortName: 'Resume rewrite',
     priceInr: 499,
-    turnaround: 'Within 48 hours',
+    turnaround: 'Within 48 hours of your payment being confirmed',
     tagline: 'Every line rewritten for the job you want.',
     ctaLabel: 'Get my resume rewritten',
     featured: true,

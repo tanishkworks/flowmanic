@@ -315,22 +315,7 @@ create policy "fulfillments_select_own_or_admin" on public.service_fulfillments
   for select using (user_id = auth.uid() or public.is_admin());
 
 drop policy if exists "fulfillments_insert_free_audit" on public.service_fulfillments;
-create policy "fulfillments_insert_free_audit" on public.service_fulfillments
-  for insert with check (
-    user_id = auth.uid()
-    and service_type = 'free_audit'
-    and status = 'submitted'
-    and order_id is null
-    and applications_target = 0
-    and applications_completed = 0
-    and ats_score_before is null
-    and ats_score_after is null
-    and audit_notes is null
-    and audit_pdf_path is null
-    and delivered_resume_path is null
-    and delivered_docx_path is null
-    and live_tracker_url is null
-  );
+-- Only the server makes work, when a payment is confirmed. See 003_server_makes_work.sql.
 
 drop policy if exists "fulfillments_admin_all" on public.service_fulfillments;
 create policy "fulfillments_admin_all" on public.service_fulfillments
@@ -365,7 +350,7 @@ grant select on public.profiles to authenticated;
 grant update (full_name, whatsapp_number, target_roles, experience_level, preferred_locations, expected_ctc,
   linkedin_url, naukri_profile_url, current_resume_path) on public.profiles to authenticated;
 grant select on public.orders to authenticated;
-grant select, insert, update, delete on public.service_fulfillments to authenticated;
+grant select on public.service_fulfillments to authenticated;
 grant select, insert, update, delete on public.job_applications_log to authenticated;
 
 grant select, insert, update, delete on

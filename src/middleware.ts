@@ -50,7 +50,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // The 24-hour check was replaced by the instant one
-  if (isCareersMode() && pathname === '/audit') {
+  if (pathname === '/audit') {
     const url = req.nextUrl.clone();
     url.pathname = '/resume-check';
     url.search = '';
@@ -87,8 +87,8 @@ export const config = {
     '/admin/:path*',
     '/dashboard/:path*',
     '/checkout/:path*',
-    '/api/audit/:path*',
     '/api/admin/:path*',
+    '/api/orders/:path*',
     '/api/payments/create-order',
     '/api/payments/submit-proof',
     '/api/payments/razorpay/:path*',
