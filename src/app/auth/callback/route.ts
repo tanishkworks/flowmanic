@@ -12,5 +12,7 @@ export async function GET(req: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
   }
-  return NextResponse.redirect(`${origin}/login?error=link&next=${encodeURIComponent(next)}`);
+  // Pressing Cancel at Google comes back as access_denied. A used or expired email link does too, but with its own code.
+  const why = searchParams.get('error') && !/otp/.test(searchParams.get('error_code') ?? '') ? 'google' : 'link';
+  return NextResponse.redirect(`${origin}/login?error=${why}&next=${encodeURIComponent(next)}`);
 }

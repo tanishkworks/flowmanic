@@ -24,6 +24,9 @@ export const ordersOpen: boolean = OPEN || process.env.NEXT_PUBLIC_ORDERS_OPEN =
 /** Links to accounts stay hidden until the shop is open and the database is connected. */
 export const accountsOpen = Boolean(ordersOpen && supabaseUrl && supabasePublicKey);
 
+/** Shows "Continue with Google". Turn it on once Google sign-in is set up in Supabase and has been tried on the live site. */
+export const googleSignIn = false;
+
 export function isCareersMode(): boolean {
   return SITE_MODE === 'careers';
 }

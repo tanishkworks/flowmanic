@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { googleSignIn } from '@/config/siteMode';
 import { safeNextPath } from '@/lib/safe-path';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -21,11 +22,30 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(
-    searchParams.get('error') === 'link' ? 'If you just confirmed your email, it worked: sign in below. If you wanted a new password, open the link in the same browser you asked from, or ask for a new one.' : '',
+    searchParams.get('error') === 'link' ? 'If you just confirmed your email, it worked: sign in below. If you wanted a new password, open the link in the same browser you asked from, or ask for a new one.'
+      : searchParams.get('error') === 'google' ? 'Google sign-in did not finish. Try again, or use your email and password.' : '',
   );
   const [message, setMessage] = useState('');
 
   const configured = isSupabaseConfigured();
+
+  // ?google=1 shows the button for a try before it is switched on for everyone
+  const google = (mode === 'login' || mode === 'signup') && (googleSignIn || searchParams.get('google') === '1');
+
+  async function withGoogle() {
+    const supabase = createClient();
+    if (!supabase) return;
+    setError('');
+    setLoading(true);
+    const { error: err } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`, queryParams: { prompt: 'select_account' } },
+    });
+    if (err) {
+      setError('Google sign-in did not open. Use your email and password instead.');
+      setLoading(false);
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -125,6 +145,21 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
       {error ? <div className="notice-box is-err">{error}</div> : null}
       {message ? <div className="notice-box is-blue">{message}</div> : null}
+
+      {configured && google ? (
+        <div className="auth-google">
+          <button type="button" className="btn btn-ghost btn-lg" disabled={loading} onClick={withGoogle}>
+            <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+            </svg>
+            Continue with Google
+          </button>
+          <p>or use your email</p>
+        </div>
+      ) : null}
 
       {configured ? (
       <form className="form" onSubmit={onSubmit}>
