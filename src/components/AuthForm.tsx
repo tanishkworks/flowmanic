@@ -23,7 +23,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(
-    searchParams.get('error') === 'link' ? 'If you just confirmed your email, it worked: sign in below. If you wanted a new password, open the link in the same browser you asked from, or ask for a new one.' : '',
+    searchParams.get('error') === 'link' ? 'If you just confirmed your email, it worked: sign in below. If you wanted a new password, open the link in the same browser you asked from, or ask for a new one.'
+      : searchParams.get('error') === 'google' ? 'Google sign-in did not finish. Try again, or use your email and password.' : '',
   );
   const [message, setMessage] = useState('');
 
@@ -31,11 +32,6 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   // ?google=1 shows the button for a try before it is switched on for everyone
   const google = Boolean(googleClientId) && (mode === 'login' || mode === 'signup') && (googleSignIn || searchParams.get('google') === '1');
-
-  function enter() {
-    router.push(nextPath);
-    router.refresh();
-  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -136,7 +132,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
       {error ? <div className="notice-box is-err">{error}</div> : null}
       {message ? <div className="notice-box is-blue">{message}</div> : null}
 
-      {configured && google ? <GoogleButton onDone={enter} onError={setError} /> : null}
+      {configured && google ? <GoogleButton next={nextPath} onError={setError} /> : null}
 
       {configured ? (
       <form className="form" onSubmit={onSubmit}>

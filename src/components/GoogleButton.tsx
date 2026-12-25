@@ -2,10 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 import { googleClientId } from '@/config/siteMode';
-import { createClient } from '@/lib/supabase/client';
 
 interface GoogleId {
-  initialize(o: { client_id: string; nonce: string; callback: (r: { credential: string }) => void }): void;
+  initialize(o: { client_id: string; nonce: string; ux_mode: 'redirect'; login_uri: string }): void;
   renderButton(el: HTMLElement, o: Record<string, string | number>): void;
 }
 declare global {
@@ -33,42 +32,31 @@ function loadGoogle(): Promise<void> {
   return script;
 }
 
-/** Google's own button. It hands us a signed token that Supabase checks, so no Google secret is needed anywhere. */
-export default function GoogleButton({ onDone, onError }: { onDone: () => void; onError: (text: string) => void }) {
+/**
+ * Google's own button, in the same tab, because phones often block pop-up windows. Google sends the visitor to
+ * /auth/google with a signed token that Supabase checks, so no Google secret is needed anywhere.
+ */
+export default function GoogleButton({ next, onError }: { next: string; onError: (text: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const on = useRef({ onDone, onError });
-  on.current = { onDone, onError };
 
   useEffect(() => {
     let gone = false;
     (async () => {
-      // Google signs the hash into the token and Supabase compares it with the original, so a stolen token cannot be reused
-      const nonce = crypto.randomUUID() + crypto.randomUUID();
-      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
-      const hashed = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
-      await loadGoogle();
+      const [res] = await Promise.all([fetch(`/auth/google?next=${encodeURIComponent(next)}`, { cache: 'no-store' }), loadGoogle()]);
+      if (!res.ok) throw new Error('no nonce');
+      const { nonce } = (await res.json()) as { nonce: string };
       const id = window.google?.accounts.id;
       if (gone || !box.current || !id) return;
-      id.initialize({
-        client_id: googleClientId,
-        nonce: hashed,
-        callback: async ({ credential }) => {
-          const res = await createClient()?.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
-          if (!res || res.error) {
-            console.error('[google]', res?.error?.message);
-            on.current.onError('Google sign-in did not work. Try again, or use your email and password.');
-          } else on.current.onDone();
-        },
-      });
+      id.initialize({ client_id: googleClientId, nonce, ux_mode: 'redirect', login_uri: `${window.location.origin}/auth/google` });
       box.current.replaceChildren();
       id.renderButton(box.current, { theme: 'outline', size: 'large', text: 'continue_with', width: Math.min(400, box.current.clientWidth) });
     })().catch(() => {
-      if (!gone) on.current.onError('The Google button could not load. Use your email and password below.');
+      if (!gone) onError('The Google button could not load. Use your email and password below.');
     });
     return () => {
       gone = true;
     };
-  }, []);
+  }, [next, onError]);
 
   return (
     <div className="auth-google">
