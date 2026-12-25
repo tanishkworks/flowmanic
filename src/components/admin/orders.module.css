@@ -1,0 +1,44 @@
+.live:empty { position: absolute; }
+.live a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- payments to check ---------- */
+.pay { display: grid; gap: 14px; padding: 20px 0; border-top: 1px solid var(--line); }
+.pay:first-child { border-top: 0; padding-top: 4px; }
+.pay:last-child { padding-bottom: 0; }
+.who { display: grid; gap: 2px; justify-items: start; min-width: 0; overflow-wrap: anywhere; font-size: 16px; color: var(--body); }
+.match { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; }
+.match dt { font-size: 15px; color: var(--muted); }
+.match dd { margin: 0; font: 700 28px/1.3 var(--sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.digits { display: inline-flex; gap: 0.32em; }
+.said { font: 400 15px/1.2 var(--sans); letter-spacing: 0; color: var(--body); }
+.said:empty { display: none; }
+.repeat { margin: 0; }
+
+/* ---------- all orders ---------- */
+.label { display: block; margin-bottom: 8px; font: 600 16px/1.3 var(--sans); }
+.chips { margin: 16px 0 12px; }
+.table td { overflow-wrap: anywhere; }
+.table :is(th, td) { padding-left: 0; }
+.keep { white-space: nowrap; }
+.table td strong { font-weight: 600; }
+.next { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; font-size: 16px; color: var(--body); }
+
+/* ---------- the question before an action ---------- */
+.dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 26px 22px 22px; border: 0; border-radius: 8px; background: #fff; color: var(--ink); overflow-y: auto; }
+.dialog[open] { display: grid; gap: 14px; }
+.dialog::backdrop { background: rgba(17, 17, 17, 0.55); }
+.dialog h2 { font: 700 23px/1.25 var(--sans); letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.dialog p { color: var(--body); }
+.dialog [aria-live]:empty { margin-bottom: -14px; }
+
+@media (min-width: 760px) {
+  .next { display: grid; justify-items: start; }
+  .next > * { margin-top: -11px; }
+  .next > * + * { margin-top: -6px; }
+  .pay { grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; }
+  .pay > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .match { justify-content: flex-end; }
+  .dialog { padding: 32px 34px 28px; }
+}

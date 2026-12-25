@@ -1,0 +1,21 @@
+.tools { display: grid; gap: 12px; }
+.name { display: inline-block; padding: 11px 0; margin: -11px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pills > :global(.status-pill) { white-space: normal !important; }
+.pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.pages > span { margin-right: auto; }
+
+.who { min-width: 0; overflow-wrap: anywhere; }
+.stack { display: grid; gap: 20px; min-width: 0; }
+.missing { font: 700 26px/1.15 var(--display); letter-spacing: -0.03em; }
+
+.facts > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.facts > div:first-child { border-top: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { display: grid; justify-items: start; gap: 4px; overflow-wrap: anywhere; }
+
+.write { display: grid; gap: 18px; }
+.write > a { justify-self: start; }
+.preview { display: grid; gap: 14px; }
+.preview h3:focus { outline: none; }
+.letter { padding: 18px; background: var(--wash); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

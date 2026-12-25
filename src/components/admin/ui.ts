@@ -20,7 +20,8 @@ export function ago(iso: string, now = Date.now()): string {
 export function hoursLeft(from: string, promisedHours: number, now = Date.now()): number {
   return Math.floor((new Date(from).getTime() + promisedHours * HOUR - now) / HOUR);
 }
-export const dueText = (h: number) => (h < 0 ? `${-h} h late` : h < 1 ? 'due within the hour' : `${h} h left`);
+/** Hours up to two days late, then days. */
+export const dueText = (h: number) => (h <= -48 ? `${Math.floor(-h / 24)} days late` : h < 0 ? `${-h} h late` : h < 1 ? 'due within the hour' : `${h} h left`);
 
 export const shortId = (id: string) => id.slice(0, 8);
 

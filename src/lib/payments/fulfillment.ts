@@ -17,7 +17,7 @@ export async function markOrderPaidAndCreateFulfillment(
     rawWebhookPayload?: Record<string, unknown>;
   },
   deps: { admin?: SupabaseClient; ensureCampaign?: (fulfillmentId: string) => Promise<unknown> } = {},
-): Promise<{ ok: boolean; order?: OrderRow; error?: string }> {
+): Promise<{ ok: boolean; order?: OrderRow; error?: string; /** Set only when this call confirmed the payment. */ emailed?: boolean }> {
   const admin = deps.admin ?? createAdminSupabase();
   if (!admin) {
     return { ok: false, error: 'Supabase service role is not configured on this server.' };
@@ -38,6 +38,7 @@ export async function markOrderPaidAndCreateFulfillment(
   // A late or repeated "paid" message must not bring a refunded order back
   if (order.status === 'refunded') return { ok: false, error: 'This order was refunded.' };
 
+  let emailed: boolean | undefined;
   // Idempotent update to 'paid'. The status check in the update means only one caller ever wins.
   if (order.status !== 'paid') {
     const { data: changed, error: updateErr } = await admin
@@ -66,7 +67,7 @@ export async function markOrderPaidAndCreateFulfillment(
     } else {
       const { data: customer } = await admin.from('profiles').select('email').eq('id', order.user_id).maybeSingle();
       const [subject, lines] = paidEmail(order.id, planMap[order.plan_slug as PlanSlug]?.name ?? 'your order', formatInr(order.amount_inr), Boolean(order.intake_data?.resume_path));
-      await emailCustomer(customer?.email, subject, lines);
+      emailed = await emailCustomer(customer?.email, subject, lines);
       // Counts sales. Only the plan name goes out, nothing about the customer.
       if (order.payment_provider !== 'razorpay_test') await track('order_paid', { plan: String(order.plan_slug) }).catch(() => undefined);
     }
@@ -120,7 +121,7 @@ export async function markOrderPaidAndCreateFulfillment(
   }
 
   const { data: updatedOrder } = await admin.from('orders').select('*').eq('id', order.id).single();
-  return { ok: true, order: (updatedOrder as OrderRow) || order };
+  return { ok: true, order: (updatedOrder as OrderRow) || order, emailed };
 }
 
 /** Marks an order refunded and stops its applications. Safe to repeat: a retry finishes whatever is left. */

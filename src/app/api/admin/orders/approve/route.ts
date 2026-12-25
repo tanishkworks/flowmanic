@@ -1,26 +1,33 @@
-import { NextResponse } from 'next/server';
-import { isOwner } from '@/lib/admin/owner';
+import { isUuid } from '@/lib/admin/orders';
+import { OwnerError, ownerRoute } from '@/lib/admin/owner';
 import { markOrderPaidAndCreateFulfillment } from '@/lib/payments/fulfillment';
-import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 
 export const runtime = 'nodejs';
 
-export async function POST(req: Request) {
-  const { user, profile } = await getCurrentUserAndProfile();
-  if (!user || !isOwner({ user, profile })) {
-    return NextResponse.json({ error: 'Forbidden — admin access required.' }, { status: 403 });
-  }
+/**
+ * The owner has seen the money in the bank. Also takes a rejected payment that arrived after all, and a paid order
+ * whose work was never made. Razorpay confirms its own payments, so an unpaid Razorpay order is not approved by hand.
+ */
+export const POST = ownerRoute(async ({ admin, body }) => {
+  const id = body.order_id;
+  if (!isUuid(id)) throw new OwnerError('Unknown order. Refresh the page and try again.');
+  const { data: order, error } = await admin.from('orders').select('status,payment_provider,payment_reference').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!order) throw new OwnerError('This order no longer exists.', 404);
+  const byHand = !String(order.payment_provider).startsWith('razorpay') && order.payment_reference;
+  const allowed = order.status === 'paid' || order.status === 'pending_verification' || (order.status === 'failed' && byHand);
+  if (!allowed) throw new OwnerError('This order is not waiting for a payment check. Refresh the page to see what changed.', 409);
 
-  const body = (await req.json().catch(() => ({}))) as { order_id?: string };
-  const orderId = (body.order_id || '').trim();
-  if (!orderId) {
-    return NextResponse.json({ error: 'order_id is required.' }, { status: 400 });
-  }
-
-  const res = await markOrderPaidAndCreateFulfillment({ orderId });
+  const res = await markOrderPaidAndCreateFulfillment({ orderId: id }, { admin });
   if (!res.ok) {
-    return NextResponse.json({ error: res.error || 'Failed to approve order.' }, { status: 500 });
+    console.error('[admin] approve failed:', res.error);
+    const { data: now } = await admin.from('orders').select('status').eq('id', id).maybeSingle();
+    throw new OwnerError(
+      now?.status === 'paid'
+        ? 'The payment is saved, but the work was not created. Find the order under "All orders" and press "Create the work".'
+        : 'The payment was not approved. Refresh the page and try again.',
+      500,
+    );
   }
-
-  return NextResponse.json({ ok: true, order: res.order });
-}
+  return { status: 'paid', emailed: res.emailed };
+});

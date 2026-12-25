@@ -1,0 +1,18 @@
+/* Connections: one row for each service. What it is, how it is now, and the way to it. */
+.why { max-width: 78ch; font-size: 16px; color: var(--body); }
+.rows { display: grid; }
+.row { display: grid; gap: 12px 28px; padding: 18px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; padding-top: 6px; }
+.what, .now { min-width: 0; font-size: 16px; color: var(--body); }
+.what p { margin-top: 3px; }
+.now p { margin-top: 6px; }
+.now code { font: 600 14px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.open { justify-self: start; text-align: center; }
+.test { display: grid; gap: 12px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+@media (min-width: 900px) {
+  .row { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 210px; align-items: start; }
+  .plain { grid-template-columns: minmax(0, 1fr) 210px; }
+  .row > .open { justify-self: stretch; padding-inline: 10px; }
+  .now :global(.pt-link) { min-height: 0; }
+}

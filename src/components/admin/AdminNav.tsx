@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 
 const LINKS = [
   { href: '/admin', label: 'Today', icon: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z' },
@@ -15,8 +16,15 @@ const LINKS = [
 
 export default function AdminNav({ badges }: { badges: Record<string, number> }) {
   const pathname = usePathname();
+  const bar = useRef<HTMLElement>(null);
+  // On a phone the bar scrolls sideways, so bring the open page into view
+  useEffect(() => {
+    const nav = bar.current;
+    const here = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (nav && here) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+  }, [pathname]);
   return (
-    <nav className="adm-nav" aria-label="Dashboard">
+    <nav ref={bar} className="adm-nav" aria-label="Dashboard">
       {LINKS.map((l) => {
         const here = l.href === '/admin' ? pathname === l.href : pathname.startsWith(l.href);
         return (
