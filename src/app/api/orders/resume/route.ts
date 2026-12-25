@@ -24,6 +24,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Please upload your resume again, as a PDF or Word file.' }, { status: 400 });
     }
 
+    const { data: file } = await admin.storage.from('resumes').exists(path);
+    if (!file) return NextResponse.json({ error: 'Your resume did not arrive. Please upload it again.' }, { status: 400 });
+
     const reached = await attachResume(admin, user.id, path);
     // Only paid work sends an alert, so an account that has bought nothing cannot flood the team
     if (reached.length) {
@@ -35,7 +38,7 @@ export async function POST(req: Request) {
         ]),
       );
     }
-    return NextResponse.json({ ok: true, orders: reached.length });
+    return NextResponse.json({ ok: true, received: true });
   } catch (e) {
     console.error('[orders] resume not attached:', e instanceof Error ? e.message : e);
     return NextResponse.json({ error: 'Your resume was uploaded, but it did not reach your order. Please save again.' }, { status: 500 });

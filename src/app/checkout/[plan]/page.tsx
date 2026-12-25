@@ -4,7 +4,7 @@ import CheckoutClient from '@/components/CheckoutClient';
 import { brand, planMap, type PlanSlug } from '@/config/brand';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
-import { rewritesFull } from '@/lib/payments/orders';
+import { offerEnded, rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY, RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 async function loadUnpaidOrder(
   orderId: string,
   planSlug: PlanSlug,
-): Promise<{ orderId: string; checkout: CreateCheckoutSessionResult; rejected?: string } | null> {
+): Promise<{ orderId: string; checkout: CreateCheckoutSessionResult; rejected?: string; noNewPayment?: 'full' | 'offer' } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
   const supabase = await createServerSupabase();
   if (!supabase) return null;
@@ -67,7 +67,12 @@ async function loadUnpaidOrder(
       test,
     });
 
-  if (adapter.mode !== 'razorpay') return { orderId: order.id, checkout: await session(), rejected };
+  if (adapter.mode !== 'razorpay') {
+    // The reference form stays, because the money may already be on its way. Only the way to pay is hidden.
+    const noNewPayment = offerEnded(order) ? 'offer' : (await rewritesFull(createAdminSupabase(), planSlug)) ? 'full' : undefined;
+    const checkout = await session();
+    return { orderId: order.id, checkout: noNewPayment ? { ...checkout, upi: undefined } : checkout, rejected, noNewPayment };
+  }
 
   // Reuse the stored Razorpay order. A second one could be paid twice.
   if (order.payment_provider === provider && order.provider_order_id) {

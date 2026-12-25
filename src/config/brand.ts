@@ -90,7 +90,7 @@ export const plans: PlanConfig[] = [
     name: 'Resume rewrite',
     shortName: 'Resume rewrite',
     priceInr: 499,
-    turnaround: 'Within 48 hours',
+    turnaround: 'Within 48 hours of your payment being confirmed',
     tagline: 'Every line rewritten for the job you want.',
     ctaLabel: 'Get my resume rewritten',
     featured: true,

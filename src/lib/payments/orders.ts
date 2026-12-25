@@ -4,6 +4,9 @@ import { isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, IntakeData, OrderRow, PlanSlug } from '@/lib/supabase/types';
 
 const REWRITE_PLANS: PlanSlug[] = ['resume_remake', 'interview_bundle'];
+/** Times a customer may send a reference for one order. After that a person has to look at it. */
+const MAX_TRIES = 4;
+const DAY = 86_400_000;
 const HOLDS_REFERENCE = ['pending_verification', 'paid', 'refunded'];
 
 type Read = { data: unknown; error: { message: string } | null };
@@ -23,16 +26,20 @@ export async function referenceTaken(admin: SupabaseClient, reference: string, o
   return must(await admin.from('orders').select('id').eq('payment_reference', reference).neq('id', orderId).in('status', HOLDS_REFERENCE)).length > 0;
 }
 
-/** Rewrites that are promised but not delivered: payments waiting for a check, and paid work that is not finished. */
+/**
+ * Rewrites that are promised but not delivered: paid work that is not finished, and payments waiting for a check.
+ * Waiting payments count once per customer, so one account with made-up references cannot fill the shop alone.
+ */
 export async function openRewrites(admin: SupabaseClient): Promise<number> {
   const [waiting, work] = await Promise.all([
-    admin.from('orders').select('id,payment_provider').eq('status', 'pending_verification').in('plan_slug', REWRITE_PLANS),
+    admin.from('orders').select('id,user_id,payment_provider').eq('status', 'pending_verification').in('plan_slug', REWRITE_PLANS),
     admin.from('service_fulfillments').select('order_id').neq('status', 'completed').in('service_type', REWRITE_PLANS).not('order_id', 'is', null),
   ]);
   type Row = Pick<OrderRow, 'id' | 'payment_provider'>;
   const ids = must<{ order_id: string }>(work).map((w) => w.order_id);
   const paid = ids.length ? must<Row>(await admin.from('orders').select('id,payment_provider').in('id', ids).eq('status', 'paid')) : [];
-  return [...must<Row>(waiting), ...paid].filter((o) => !isTrialOrder(o)).length;
+  const real = (o: Row) => !isTrialOrder(o);
+  return paid.filter(real).length + new Set(must<Row & { user_id: string }>(waiting).filter(real).map((o) => o.user_id)).size;
 }
 
 /** True when no more rewrites can be promised in time. A failed read does not close the shop. */
@@ -48,14 +55,19 @@ export async function rewritesFull(admin: SupabaseClient | null, plan: PlanSlug)
 
 /**
  * Uses of a discount code, counting orders that carry it but are not paid yet.
- * An order nobody finished stops counting after a day, so it cannot use up a code for good.
+ * An order nobody finished stops counting after a day, and its lower price can no longer be paid then (offerEnded).
+ * A rejected payment keeps counting, because the customer can still correct it.
  */
 export async function couponUses(admin: SupabaseClient, code: string, usedCount: number, now = Date.now()): Promise<number> {
   const open = must<Pick<OrderRow, 'status' | 'created_at'>>(
-    await admin.from('orders').select('status,created_at').eq('coupon_code', code).in('status', ['created', 'pending_verification']),
+    await admin.from('orders').select('status,created_at').eq('coupon_code', code).in('status', ['created', 'pending_verification', 'failed']),
   );
-  return usedCount + open.filter((o) => o.status === 'pending_verification' || Date.parse(o.created_at) > now - 86_400_000).length;
+  return usedCount + open.filter((o) => o.status !== 'created' || !offerEnded({ ...o, coupon_code: code }, now)).length;
 }
+
+/** An unpaid order with a discount code can be paid for one day. */
+export const offerEnded = (o: Pick<OrderRow, 'status' | 'created_at' | 'coupon_code'>, now = Date.now()): boolean =>
+  o.status === 'created' && Boolean(o.coupon_code) && Date.parse(o.created_at) <= now - DAY;
 
 export type SubmitResult =
   | { ok: true; /** False when the same details had already arrived. */ fresh: boolean; order: Pick<OrderRow, 'id' | 'plan_slug' | 'amount_inr' | 'payment_reference' | 'payment_proof_path'> }
@@ -63,11 +75,13 @@ export type SubmitResult =
 
 /** Saves the reference a customer typed. Also takes a corrected one after the first was rejected. */
 export async function submitReference(admin: SupabaseClient, ask: { userId: string; orderId: string; reference: string; proofPath: string | null }): Promise<SubmitResult> {
-  const columns = 'id,plan_slug,amount_inr,payment_reference,payment_proof_path,status';
+  const columns = 'id,plan_slug,amount_inr,payment_reference,payment_proof_path,status,intake_data';
   const { data: mine, error } = await admin.from('orders').select(columns).eq('id', ask.orderId).eq('user_id', ask.userId).maybeSingle();
   if (error) throw new Error(error.message);
   // The first try may have arrived although the phone lost its connection
   if (mine && ['pending_verification', 'paid'].includes(mine.status) && mine.payment_reference === ask.reference) return { ok: true, fresh: false, order: mine };
+  const tries = Number(mine?.intake_data?.reference_tries) || 0;
+  if (tries >= MAX_TRIES) return { ok: false, status: 429, error: 'We checked several references for this order and found no payment. Please email us a screenshot of the payment. Do not pay again.' };
 
   const waiting = must(await admin.from('orders').select('id').eq('user_id', ask.userId).eq('status', 'pending_verification'));
   if (waiting.length >= 2) return { ok: false, status: 429, error: 'We are still checking your earlier payments. Please wait for those first.' };
@@ -78,7 +92,7 @@ export async function submitReference(admin: SupabaseClient, ask: { userId: stri
   const changed = must<Extract<SubmitResult, { ok: true }>['order']>(
     await admin
       .from('orders')
-      .update({ payment_reference: ask.reference, status: 'pending_verification', ...(ask.proofPath ? { payment_proof_path: ask.proofPath } : {}) })
+      .update({ payment_reference: ask.reference, status: 'pending_verification', intake_data: { ...mine?.intake_data, reference_tries: String(tries + 1) }, ...(ask.proofPath ? { payment_proof_path: ask.proofPath } : {}) })
       .eq('id', ask.orderId)
       .eq('user_id', ask.userId)
       .in('status', ['created', 'failed'])
@@ -92,11 +106,13 @@ export async function submitReference(admin: SupabaseClient, ask: { userId: stri
 
 /**
  * Puts a resume uploaded in the dashboard on the customer's unfinished rewrites, so the desk sees it.
- * The 48 hours of an order without a resume start here. Returns the paid orders it reached.
+ * The 48 hours of an order without a resume start here. Returns the paid orders the team should hear about:
+ * the first resume always, a newer one at most once an hour.
  */
 export async function attachResume(admin: SupabaseClient, userId: string, path: string, now = new Date()): Promise<{ orderId: string; first: boolean }[]> {
-  const add = (intake: IntakeData | null): IntakeData => ({
+  const add = (intake: IntakeData | null, told = false): IntakeData => ({
     ...(intake ?? {}),
+    ...(told ? { resume_told_at: now.toISOString() } : {}),
     resume_path: path,
     ...(intake?.resume_path ? {} : { resume_received_at: now.toISOString() }),
   });
@@ -107,17 +123,22 @@ export async function attachResume(admin: SupabaseClient, userId: string, path: 
   const work = must<Work>(
     await admin.from('service_fulfillments').select('id,order_id,intake_data,delivered_resume_path').eq('user_id', userId).in('service_type', REWRITE_PLANS).neq('status', 'completed'),
   );
+  // Paid orders whose work is finished. A paid order without any work still takes the resume, because its work is made from the order.
+  const paidIds = orders.filter((o) => o.status === 'paid').map((o) => o.id);
+  const made = new Set(paidIds.length ? must<{ order_id: string }>(await admin.from('service_fulfillments').select('order_id').in('order_id', paidIds)).map((w) => w.order_id) : []);
   const reached: { orderId: string; first: boolean }[] = [];
   for (const o of orders) {
     const job = work.find((w) => w.order_id === o.id);
     // Delivered or finished work keeps the resume it was made from
-    if (o.status === 'paid' && (!job || job.delivered_resume_path)) continue;
+    if (job?.delivered_resume_path || (o.status === 'paid' && !job && made.has(o.id))) continue;
     const before = job ? job.intake_data : o.intake_data;
     if (before?.resume_path === path) continue;
     must(await admin.from('orders').update({ intake_data: add(o.intake_data) }).eq('id', o.id).select('id'));
     if (job) {
-      must(await admin.from('service_fulfillments').update({ intake_data: add(job.intake_data) }).eq('id', job.id).select('id'));
-      reached.push({ orderId: o.id, first: !before?.resume_path });
+      const first = !before?.resume_path;
+      const tell = first || !(Date.parse(job.intake_data?.resume_told_at ?? '') > now.getTime() - 3_600_000);
+      must(await admin.from('service_fulfillments').update({ intake_data: add(job.intake_data, tell) }).eq('id', job.id).select('id'));
+      if (tell) reached.push({ orderId: o.id, first });
     }
   }
   return reached;

@@ -136,7 +136,7 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
             <p>
               {toFix === 0
                 ? `This check covers layout and basic wording. If you want each line rewritten for one role, the full rewrite is ${PRICE}.`
-                : `Everything above can be fixed for free in Word. If you would rather not, we rewrite the whole resume for one role within 48 hours for ${PRICE}.`}
+                : `Everything above can be fixed for free in Word. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
             </p>
             {checkoutOpen ? (
               <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => track('rewrite_button_pressed')}>

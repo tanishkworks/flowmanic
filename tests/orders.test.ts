@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { needsResume, promise } from '../src/lib/admin/rewrites';
 import { receivedEmail, rejectedEmail } from '../src/lib/customer-mail';
-import { attachResume, cleanReference, couponUses, openRewrites, rewritesFull, submitReference } from '../src/lib/payments/orders';
+import { attachResume, cleanReference, couponUses, offerEnded, openRewrites, rewritesFull, submitReference } from '../src/lib/payments/orders';
 import { fakeSupabase } from './fake-supabase';
 
 const REF = '412345678911';
@@ -55,7 +55,7 @@ test('unfinished rewrites count until delivered, refunds and trials never do', a
   });
   assert.equal(await openRewrites(db), 4);
   assert.equal(await rewritesFull(db, 'resume_remake'), false);
-  tables.orders.push(order({ id: 'q', status: 'pending_verification' }));
+  tables.orders.push(order({ id: 'q', status: 'pending_verification' }), order({ id: 'q2', status: 'pending_verification' }));
   assert.equal(await rewritesFull(db, 'resume_remake'), true);
   assert.equal(await rewritesFull(db, 'auto_apply_400'), false);
   tables.service_fulfillments[0].status = 'completed';
@@ -74,6 +74,27 @@ test('a code counts unpaid orders for a day and waiting payments for as long as 
     ],
   });
   assert.equal(await couponUses(db, 'A', 1, now), 3);
+  assert.equal(offerEnded(order({ coupon_code: 'A', created_at: '2026-12-20T00:00:00Z' }) as any, now), true);
+  assert.equal(offerEnded(order({ created_at: '2026-12-20T00:00:00Z' }) as any, now), false);
+  const failed = fakeSupabase({ orders: [order({ coupon_code: 'A', status: 'failed', created_at: '2026-12-20T00:00:00Z' })] });
+  assert.equal(await couponUses(failed.db, 'A', 0, now), 1);
+});
+
+test('made-up references stop after four tries', async () => {
+  const { db, tables } = fakeSupabase({ orders: [order({ intake_data: { target_role: 'SDE' } })] });
+  for (let i = 0; i < 4; i++) {
+    assert.ok((await send(db, `41234567890${i}`)).ok);
+    tables.orders[0].status = 'failed';
+  }
+  const res = await send(db);
+  assert.ok(!res.ok && res.status === 429);
+  assert.equal(tables.orders[0].intake_data.target_role, 'SDE');
+});
+
+test('a resume sent between the payment and the work is kept', async () => {
+  const { db, tables } = fakeSupabase({ orders: [order({ status: 'paid' })], service_fulfillments: [] });
+  await attachResume(db, 'u1', 'u1/uploads/1_a.pdf');
+  assert.equal(tables.orders[0].intake_data.resume_path, 'u1/uploads/1_a.pdf');
 });
 
 test('a resume sent after paying reaches the work and starts the clock once', async () => {
@@ -86,9 +107,10 @@ test('a resume sent after paying reaches the work and starts the clock once', as
   });
   const t = new Date('2026-12-26T00:00:00Z');
   assert.deepEqual(await attachResume(db, 'u1', 'u1/uploads/1_a.pdf', t), [{ orderId: 'o1', first: true }]);
-  assert.deepEqual(tables.service_fulfillments[0].intake_data, { target_role: 'SDE', resume_path: 'u1/uploads/1_a.pdf', resume_received_at: t.toISOString() });
+  assert.deepEqual(tables.service_fulfillments[0].intake_data, { target_role: 'SDE', resume_path: 'u1/uploads/1_a.pdf', resume_received_at: t.toISOString(), resume_told_at: t.toISOString() });
+  assert.deepEqual(await attachResume(db, 'u1', 'u1/uploads/9_z.pdf', new Date('2026-12-26T00:10:00Z')), []);
   assert.deepEqual(tables.service_fulfillments[1].intake_data, {});
-  assert.deepEqual(await attachResume(db, 'u1', 'u1/uploads/1_a.pdf'), []);
+  assert.deepEqual(await attachResume(db, 'u1', 'u1/uploads/9_z.pdf'), []);
   assert.deepEqual(await attachResume(db, 'u1', 'u1/uploads/2_b.pdf', new Date('2026-12-27T00:00:00Z')), [{ orderId: 'o1', first: false }]);
   assert.equal(tables.service_fulfillments[0].intake_data.resume_received_at, t.toISOString());
 });

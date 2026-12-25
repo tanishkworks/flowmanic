@@ -40,7 +40,7 @@ interface CheckoutClientProps {
   /** No more rewrites can be promised in time right now. */
   full: boolean;
   /** An order the customer already placed and has come back to pay. */
-  resume?: { orderId: string; checkout: CreateCheckoutSessionResult; /** The reference we could not find. */ rejected?: string } | null;
+  resume?: { orderId: string; checkout: CreateCheckoutSessionResult; /** The reference we could not find. */ rejected?: string; /** Why this order cannot be paid now. */ noNewPayment?: 'full' | 'offer' } | null;
 }
 
 export default function CheckoutClient({ plan, remainingSlots, slotCap, paymentsOpen, full, resume }: CheckoutClientProps) {
@@ -493,12 +493,27 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           </form>
         ) : (
           <div className="upi-box">
+            {resume?.noNewPayment ? (
+              <div className="notice-box is-blue">
+                {resume.noNewPayment === 'full' ? (
+                  'We are full right now, so please do not pay today. This order stays in your dashboard, and you can pay in a day or two.'
+                ) : (
+                  <>
+                    The offer code on this order was valid for one day, so please do not pay this one.{' '}
+                    <a href={`/checkout/${plan.slug}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                      Start a new order
+                    </a>
+                  </>
+                )}{' '}
+                Already paid? Send the reference below.
+              </div>
+            ) : null}
             {resume?.rejected ? (
               <div className="notice-box is-err">
                 We could not find your payment{resume.rejected === 'none' ? '' : ` with the reference ${resume.rejected}`}. If you paid, do not pay again. Copy the
                 12-digit reference from the payment in your UPI app and send it below.
               </div>
-            ) : checkoutInfo.message ? (
+            ) : checkoutInfo.message && !resume?.noNewPayment ? (
               <p style={{ fontSize: 16, color: 'var(--text)' }}>{checkoutInfo.message}</p>
             ) : null}
             {checkoutInfo.redirectUrl ? (
