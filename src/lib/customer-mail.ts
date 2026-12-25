@@ -1,21 +1,23 @@
 import { Resend } from 'resend';
+import { within } from '@/lib/timeout';
 import { brand } from '@/config/brand';
+import { logError } from '@/lib/log';
 
 /** Emails a customer about their own order. Never throws, and says whether it went out, so the team can tell them another way. */
 export async function emailCustomer(to: string | null | undefined, subject: string, lines: readonly string[]): Promise<boolean> {
   if (!process.env.RESEND_API_KEY || !to) return false;
   try {
-    const res = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    const res = await within(10_000, 'Resend', new Resend(process.env.RESEND_API_KEY).emails.send({
       from: process.env.RESEND_FROM || `${brand.name} <hello@flowmanic.tech>`,
       to: [to],
       replyTo: brand.supportEmail,
       subject,
       text: [...lines, '', `Questions? Reply to this email.`, brand.name].join('\n'),
-    });
+    }));
     if (res.error) throw new Error(res.error.message);
     return true;
   } catch (err) {
-    console.error('[customer-mail] failed:', err instanceof Error ? err.message : 'unknown error');
+    logError('customer-mail', 'failed', err);
     return false;
   }
 }

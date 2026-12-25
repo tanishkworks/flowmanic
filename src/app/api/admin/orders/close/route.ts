@@ -3,6 +3,7 @@ import { isUuid, planName } from '@/lib/admin/orders';
 import { OwnerError, ownerRoute } from '@/lib/admin/owner';
 import { type ClosedOrder, emailCustomer, refundedEmail, rejectedEmail } from '@/lib/customer-mail';
 import { markOrderRefunded } from '@/lib/payments/fulfillment';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -36,7 +37,7 @@ export const POST = ownerRoute(async ({ admin, body }) => {
   const saved = res.ok || (await admin.from('orders').select('status').eq('id', id).maybeSingle()).data?.status === 'refunded';
   const emailed = saved && order.status !== 'refunded' ? await tell(refundedEmail) : undefined;
   if (!res.ok) {
-    console.error('[admin] refund failed:', res.error);
+    logError('admin', 'refund failed', res.error);
     throw new OwnerError('Not everything was saved, and work on this order may still be running. Press the button again.', 500);
   }
   return { status: 'refunded', emailed };

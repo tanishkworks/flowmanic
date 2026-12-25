@@ -148,6 +148,7 @@ const gatewayApiAdapter: PaymentAdapter = {
           order_id: input.orderId,
         },
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!res.ok) {

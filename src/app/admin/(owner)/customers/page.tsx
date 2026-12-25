@@ -5,6 +5,7 @@ import s from '@/components/admin/customers.module.css';
 import { formatInr, planMap } from '@/config/brand';
 import { listCustomers, PER_PAGE, type CustomerLine, type Show } from '@/lib/admin/customers';
 import { requireOwner } from '@/lib/admin/owner';
+import { logError } from '@/lib/log';
 
 export const metadata: Metadata = { title: 'Customers' };
 
@@ -24,7 +25,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const wanted = Math.min(100_000, Math.max(1, Math.floor(Number(text(params.page))) || 1));
 
   const found = await listCustomers(admin, { q, show, page: wanted }).catch((e: unknown) => {
-    console.error('[admin] customers:', e instanceof Error ? e.message : e);
+    logError('admin', 'customers', e);
     return null;
   });
   const link = (page: number) => `/admin/customers?${new URLSearchParams({ ...(q && { q }), ...(show !== 'all' && { show }), page: String(page) })}`;

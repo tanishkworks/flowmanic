@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import OrdersBoard from '@/components/admin/OrdersBoard';
 import { cleanSearch, isStatus, readOrders, readWaiting } from '@/lib/admin/orders';
 import { requireOwner } from '@/lib/admin/owner';
+import { logError } from '@/lib/log';
 
 export const metadata: Metadata = { title: 'Orders' };
 
@@ -13,7 +14,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const q = typeof ask.q === 'string' ? cleanSearch(ask.q) : '';
   const status = isStatus(ask.status) ? ask.status : null;
   const failed = (what: string) => (e: unknown) => {
-    console.error(`[admin] ${what} not read:`, e instanceof Error ? e.message : e);
+    logError('admin', `${what} not read`, e);
     return null;
   };
   const [waiting, orders] = await Promise.all([

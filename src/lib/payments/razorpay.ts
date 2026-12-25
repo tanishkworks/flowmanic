@@ -8,6 +8,7 @@ import type {
   ParsedPaymentEvent,
   PaymentAdapter,
 } from './types';
+import { logError } from '@/lib/log';
 
 /**
  * Razorpay: Orders API + Standard Checkout.
@@ -98,7 +99,7 @@ export async function createRazorpayCheckout(
       }
       providerOrderId = created.id;
     } catch (err) {
-      console.error('[razorpay] order not created:', err instanceof Error ? err.message : 'unknown error');
+      logError('razorpay', 'order not created', err);
       throw new Error('We could not start the payment. No money was taken. Please try again in a minute.');
     }
   }
@@ -233,7 +234,7 @@ export async function confirmRazorpayPayment(
   try {
     payment = await api<RazorpayPayment>(`/payments/${input.paymentId}`, { method: 'GET' }, deps.fetchFn ?? fetch, test);
   } catch (err) {
-    console.error('[razorpay] payment not checked:', err instanceof Error ? err.message : 'unknown error');
+    logError('razorpay', 'payment not checked', err);
     return { httpStatus: 202, body: { ok: true, status: 'confirming' } };
   }
 
@@ -251,7 +252,7 @@ export async function confirmRazorpayPayment(
 
   const res = await deps.fulfil({ orderId: order.id, providerPaymentId: payment.id });
   if (!res.ok) {
-    console.error('[razorpay] paid order not recorded:', res.error);
+    logError('razorpay', 'paid order not recorded', res.error);
     return { httpStatus: 202, body: { ok: true, status: 'confirming' } };
   }
   return { httpStatus: 200, body: { ok: true, status: 'paid' }, newlyPaid: { amountInr: order.amount_inr } };

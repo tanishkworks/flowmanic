@@ -6,11 +6,12 @@ import s from '@/components/admin/rewrites.module.css';
 import { brand } from '@/config/brand';
 import { requireOwner } from '@/lib/admin/owner';
 import { loadJob, loadQueue } from './load';
+import { logError } from '@/lib/log';
 
 export const metadata: Metadata = { title: 'Rewrites' };
 
 const failed = (e: unknown) => {
-  console.error('[admin rewrites]', e instanceof Error ? e.message : e);
+  logError('admin', 'rewrites not read', e);
   return 'failed' as const;
 };
 

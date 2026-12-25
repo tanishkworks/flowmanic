@@ -2,6 +2,7 @@ import { createAdminSupabase } from '@/lib/supabase/server';
 import { remindOwner } from '@/lib/admin/reminders';
 import { alertTeam } from '@/lib/alerts';
 import { jsonError } from '@/lib/http';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export async function POST() {
   try {
     return Response.json({ reminded: await remindOwner(admin, alertTeam) });
   } catch (e) {
-    console.error('[remind] failed:', (e as Error).message);
+    logError('remind', 'failed', e);
     return jsonError(500, 'The reminder run failed.');
   }
 }

@@ -3,6 +3,7 @@ import { isGmailConfigured, saveConnection } from '@/lib/gmail/connection';
 import { OAUTH_COOKIE, checkOAuthState, dashboardUrl, exchangeCode, oauthCookieOptions } from '@/lib/gmail/oauth';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { logError, logWarn } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ async function finish(req: NextRequest): Promise<'connected' | 'denied' | 'error
 
   const grant = await exchangeCode(code, verifier);
   if (!grant.ok) {
-    console.warn('[gmail] not connected:', grant.detail);
+    logWarn('gmail', 'not connected', grant.detail);
     return grant.reason === 'no_send_permission' ? 'denied' : 'error';
   }
   await saveConnection(db, user.id, grant);
@@ -32,7 +33,7 @@ async function finish(req: NextRequest): Promise<'connected' | 'denied' | 'error
 /** Google sends the customer back here. */
 export async function GET(req: NextRequest) {
   const result = await finish(req).catch((e: Error) => {
-    console.error('[gmail] callback failed:', e.message);
+    logError('gmail', 'callback failed', e);
     return 'error' as const;
   });
   const res = NextResponse.redirect(dashboardUrl(result), 303);

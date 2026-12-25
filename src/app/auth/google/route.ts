@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { safeNextPath } from '@/lib/safe-path';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     const res = await supabase?.auth.signInWithIdToken({ provider: 'google', token, nonce });
     why = res ? (res.error?.message ?? '') : 'accounts are not set up';
   }
-  if (why) console.error('[google] sign-in failed:', why);
+  if (why) logError('google', 'sign-in failed', why);
 
   // 303 turns Google's POST into a normal page visit
   const to = NextResponse.redirect(`${origin}${why ? `/login?error=google&next=${encodeURIComponent(next)}` : next}`, 303);

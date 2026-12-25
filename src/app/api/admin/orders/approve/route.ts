@@ -2,6 +2,7 @@ import { isUuid } from '@/lib/admin/orders';
 import { OwnerError, ownerRoute } from '@/lib/admin/owner';
 import { cleanReference, referenceTaken } from '@/lib/payments/orders';
 import { markOrderPaidAndCreateFulfillment } from '@/lib/payments/fulfillment';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -35,7 +36,7 @@ export const POST = ownerRoute(async ({ admin, body }) => {
 
   const res = await markOrderPaidAndCreateFulfillment({ orderId: id }, { admin });
   if (!res.ok) {
-    console.error('[admin] approve failed:', res.error);
+    logError('admin', 'approve failed', res.error);
     const { data: now } = await admin.from('orders').select('status').eq('id', id).maybeSingle();
     throw new OwnerError(
       now?.status === 'paid'

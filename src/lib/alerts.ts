@@ -1,4 +1,6 @@
 import { Resend } from 'resend';
+import { within } from '@/lib/timeout';
+import { logError, logWarn } from '@/lib/log';
 
 async function post(url: string, payload: unknown): Promise<void> {
   const res = await fetch(url, {
@@ -21,16 +23,18 @@ export async function alertTeam(subject: string, lines: string[]): Promise<boole
   if (process.env.RESEND_API_KEY) {
     const resend = new Resend(process.env.RESEND_API_KEY);
     jobs.push(
-      resend.emails
-        .send({
+      within(
+        10_000,
+        'Resend',
+        resend.emails.send({
           from: process.env.RESEND_FROM || 'Flowmanic <hello@flowmanic.tech>',
           to: [process.env.ORDER_ALERT_EMAIL || process.env.NOTIFICATION_EMAIL || 'hello@flowmanic.tech'],
           subject,
           text,
-        })
-        .then((res) => {
-          if (res.error) throw new Error(res.error.message);
         }),
+      ).then((res) => {
+        if (res.error) throw new Error(res.error.message);
+      }),
     );
   }
   if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
@@ -47,12 +51,12 @@ export async function alertTeam(subject: string, lines: string[]): Promise<boole
   }
 
   if (jobs.length === 0) {
-    console.warn(`[alerts] No alert channel configured, so nobody was told: ${subject}`);
+    logWarn('alerts', `No alert channel configured, so nobody was told: ${subject}`);
     return false;
   }
   let sent = false;
   for (const r of await Promise.allSettled(jobs)) {
-    if (r.status === 'rejected') console.error('[alerts] failed:', (r.reason as Error).message);
+    if (r.status === 'rejected') logError('alerts', 'failed', r.reason);
     else sent = true;
   }
   return sent;

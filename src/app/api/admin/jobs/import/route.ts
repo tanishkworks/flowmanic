@@ -3,6 +3,7 @@ import { isOwner } from '@/lib/admin/owner';
 import { importJobs, MAX_CSV_CHARS } from '@/lib/jobs/import';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
     const { error, ...result } = await importJobs(db, body.csv);
     return error ? NextResponse.json({ error, ...result }, { status: 400 }) : NextResponse.json(result);
   } catch (e) {
-    console.error('[jobs] import failed:', (e as Error).message);
+    logError('jobs', 'import failed', e);
     return NextResponse.json({ error: 'The import failed. Please try again. Jobs that were already saved will not be added twice.' }, { status: 500 });
   }
 }

@@ -327,3 +327,14 @@ html:has(body.careers) { --blue: #111111; --blue-deep: #000000; }
 .careers .check-covers dt { font-weight: 700; font-size: 21px; }
 .careers .check-covers dd { margin: 4px 0 0; color: var(--body); }
 .careers .check-covers p { max-width: 66ch; }
+
+/* ---------- loading shapes in the Daylight colours ---------- */
+.careers .sk { background: color-mix(in srgb, var(--black) 8%, #fff); }
+.careers .sk-on-desk { border-radius: 6px; background: color-mix(in srgb, var(--black) 11%, transparent); }
+.careers .sk-sheet { display: grid; gap: 18px; align-content: start; padding: 28px 24px; border-radius: 4px; background: #fff; box-shadow: 0 1px 2px rgba(40, 44, 48, 0.14); }
+@media (prefers-reduced-motion: reduce) { .careers .sk::after { animation: none; } }
+
+/* While a page loads, keep the footer below the screen so it does not jump when the page arrives */
+.careers .portal-page[role='status'] {
+  min-height: 100vh;
+}

@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { redirect } from 'next/navigation';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 /**
  * The one email address that may open the dashboard, as a SHA-256 hash because this code is public.
@@ -49,7 +50,7 @@ export function ownerRoute(work: OwnerWork) {
       return out instanceof Response ? out : NextResponse.json({ ok: true, ...out });
     } catch (e) {
       if (e instanceof OwnerError) return NextResponse.json({ error: e.message }, { status: e.status });
-      console.error('[admin]', e instanceof Error ? e.message : e);
+      logError('admin', 'failed', e);
       return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
     }
   };

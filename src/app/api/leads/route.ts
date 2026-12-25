@@ -6,6 +6,7 @@ import { notifyLead } from '@/lib/notify';
 import { rateLimit } from '@/lib/rate-limit';
 import { INTEREST_OPTIONS, createLead } from '@/lib/repo';
 import { validateLead } from '@/lib/validation';
+import { logError } from '@/lib/log';
 
 const MAX_BYTES = 16_000;
 
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
         })
       ).id;
     } catch (err) {
-      console.error('[leads] insert failed:', (err as Error).message);
+      logError('leads', 'insert failed', err);
     }
   }
 

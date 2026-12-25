@@ -5,6 +5,7 @@ import { hasDb, query } from './db';
 import { decodeCursor, encodeCursor, escapeLike, totalPages } from './pagination';
 import type { Integration, Lead, LeadStatus, Paginated, System } from './types';
 import type { LeadInput } from './validation';
+import { logError } from '@/lib/log';
 
 /* ==========================================================================
    Static content (fallback when DATABASE_URL is missing or the DB is down,
@@ -102,7 +103,7 @@ export async function getSystems(): Promise<System[]> {
       return rows.map(fromSystemRow);
     });
   } catch (err) {
-    console.error('[repo] getSystems → static fallback:', (err as Error).message);
+    logError('repo', 'getSystems → static fallback', err);
     return staticSystems();
   }
 }
@@ -207,7 +208,7 @@ export async function getIntegrations(params: IntegrationQuery = {}): Promise<Pa
       };
     });
   } catch (err) {
-    console.error('[repo] getIntegrations → static fallback:', (err as Error).message);
+    logError('repo', 'getIntegrations → static fallback', err);
     return paginateStatic(p);
   }
 }
@@ -229,7 +230,7 @@ export async function getIntegrationCategories(): Promise<{ category: string; co
       return rows;
     });
   } catch (err) {
-    console.error('[repo] getIntegrationCategories → static fallback:', (err as Error).message);
+    logError('repo', 'getIntegrationCategories → static fallback', err);
     return fromStatic();
   }
 }

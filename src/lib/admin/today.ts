@@ -6,6 +6,7 @@ import { byIds, countOf, nameOf, type Person, planName, readAll, rows } from '@/
 import { groupOf, needsResume, promise } from '@/lib/admin/rewrites';
 import { incomeInr, isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, OrderRow } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 
 const DAY = 86_400_000;
 const IST = 5.5 * 3_600_000;
@@ -161,7 +162,7 @@ async function readActivity(admin: SupabaseClient, max = 10): Promise<Happened[]
 export async function readToday(admin: SupabaseClient, now = Date.now()) {
   const part = <T,>(name: string, work: Promise<T>): Promise<T | null> =>
     work.catch((e) => {
-      console.error(`[admin] ${name} not read:`, e instanceof Error ? e.message : e);
+      logError('admin', `${name} not read`, e);
       return null;
     });
   const [payments, rewrites, income, signUps, activity, admins] = await Promise.all([

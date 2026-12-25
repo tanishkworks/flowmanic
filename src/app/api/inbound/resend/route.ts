@@ -4,6 +4,7 @@ import { replyDomain } from '@/lib/replies/address';
 import { handleReceived, type ReceivedEvent } from '@/lib/replies/inbound';
 import { verifyResendWebhook } from '@/lib/replies/verify';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   try {
     return json({ ok: true, ...(await handleReceived(event as ReceivedEvent, { db, resend, recordOutcome })) });
   } catch (err) {
-    console.error('[replies] will be retried:', err instanceof Error ? err.message : 'unknown error');
+    logError('replies', 'will be retried', err);
     return json({ error: 'Could not finish. Please send it again.' }, 500);
   }
 }

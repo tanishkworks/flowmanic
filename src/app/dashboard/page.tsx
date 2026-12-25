@@ -6,6 +6,7 @@ import { loadPortal, logRows } from '@/lib/apply/campaign';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createServerSupabase, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import type { FulfillmentRow, JobApplicationRow, OrderRow } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 import '../portal.css';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const supabase = await createServerSupabase();
   if (!supabase) redirect('/login?next=/dashboard');
 
-  const [{ data: orders }, { data: fulfillments }, { data: applications }] = await Promise.all([
+  const [{ data: orders, error: noOrders }, { data: fulfillments, error: noWork }, { data: applications, error: noLog }] = await Promise.all([
     supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     supabase
       .from('service_fulfillments')
@@ -56,6 +57,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       .order('applied_at', { ascending: false }),
   ]);
 
+  // An empty list would tell a paying customer that their order is gone
+  const failed = noOrders ?? noWork ?? noLog;
+  if (failed) throw new Error(`The dashboard was not read: ${failed.message}`);
+
   const jobs = (fulfillments as FulfillmentRow[]) || [];
   const log = (applications as JobApplicationRow[]) || [];
   let portal = null;
@@ -65,7 +70,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   } catch (e) {
     // Files and orders stay reachable even when this part cannot load
     portalFailed = true;
-    console.error('[dashboard]', e instanceof Error ? e.message : e);
+    logError('dashboard', 'failed', e);
   }
 
   return (

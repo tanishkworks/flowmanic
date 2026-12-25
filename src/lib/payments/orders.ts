@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { brand } from '@/config/brand';
 import { isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, IntakeData, OrderRow, PlanSlug } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 
 const REWRITE_PLANS: PlanSlug[] = ['resume_remake', 'interview_bundle'];
 /** Times a customer may send a reference for one order. After that a person has to look at it. */
@@ -27,6 +29,32 @@ export async function referenceTaken(admin: SupabaseClient, reference: string, o
 }
 
 /**
+ * The order id for one filled-in checkout form. Pressing the button twice, or again after a lost connection, gives the same id,
+ * and the database keeps ids unique, so there is never a second order to pay for. A changed form gives a new id.
+ * Null when the browser sent no key.
+ */
+export function orderIdFor(userId: string, key: unknown, form: unknown): string | null {
+  if (typeof key !== 'string' || !/^[\w-]{16,64}$/.test(key)) return null;
+  const h = createHash('sha256').update(JSON.stringify([userId, key, form])).digest('hex');
+  // Shaped like the random ids the database makes
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Saves a new order. `again` is true when the same form had already made it. */
+export async function placeOrder(admin: SupabaseClient, order: Partial<OrderRow> & { user_id: string }): Promise<{ order: OrderRow; again: boolean }> {
+  const { data, error } = await admin.from('orders').insert(order).select('*').single();
+  if (data) return { order: data as OrderRow, again: false };
+  // 23505: the other press of the button was faster
+  const mine = error?.code === '23505' && order.id ? await placedOrder(admin, order.user_id, order.id) : null;
+  if (!mine) throw new Error(error?.message || 'no order came back');
+  return { order: mine, again: true };
+}
+
+export async function placedOrder(admin: SupabaseClient, userId: string, id: string): Promise<OrderRow | null> {
+  return must<OrderRow>(await admin.from('orders').select('*').eq('id', id).eq('user_id', userId))[0] ?? null;
+}
+
+/**
  * Rewrites that are promised but not delivered: paid work that is not finished, and payments waiting for a check.
  * Waiting payments count once per customer, so one account with made-up references cannot fill the shop alone.
  */
@@ -48,7 +76,7 @@ export async function rewritesFull(admin: SupabaseClient | null, plan: PlanSlug)
   try {
     return (await openRewrites(admin)) >= brand.openRewriteCap;
   } catch (e) {
-    console.error('[orders] open rewrites not counted:', e instanceof Error ? e.message : e);
+    logError('orders', 'open rewrites not counted', e);
     return false;
   }
 }

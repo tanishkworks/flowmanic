@@ -3,6 +3,7 @@ import { isOwner } from '@/lib/admin/owner';
 import { PortalError } from '@/lib/apply/campaign';
 import { rateLimit } from '@/lib/rate-limit';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
+import { logError } from '@/lib/log';
 
 type Ctx = { params: Promise<{ id: string }> };
 type Work = (args: { userId: string; isAdmin: boolean; id: string; body: Record<string, unknown> }) => Promise<unknown>;
@@ -23,7 +24,7 @@ export function portalRoute(work: Work, opts: { admin?: boolean; perMinute?: num
       return out instanceof Response ? out : NextResponse.json({ ok: true, ...(out as object | undefined) });
     } catch (e) {
       if (e instanceof PortalError) return NextResponse.json({ error: e.message }, { status: e.status });
-      console.error('[portal]', e instanceof Error ? e.message : e);
+      logError('portal', 'failed', e);
       return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
     }
   };
