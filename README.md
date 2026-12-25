@@ -172,3 +172,9 @@ npm run build
 ## The old agency site
 
 The earlier automation agency pages are hidden. Setting `NEXT_PUBLIC_SITE_MODE=agency` brings them back.
+
+## Google sign-in
+
+- In Google Cloud, make a web client. Its JavaScript origin must be the site's address. Put its client ID in `googleClientId` in `src/config/siteMode.ts`. The ID is public.
+- In Supabase, turn on the Google provider with the same client ID, and keep nonce checks on. No Google secret is needed, because the page uses Google's own button.
+- Try it at `/signup?google=1`, then set `googleSignIn` to true to show it to everyone.

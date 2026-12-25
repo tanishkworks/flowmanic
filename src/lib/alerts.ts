@@ -24,7 +24,7 @@ export async function alertTeam(subject: string, lines: string[]): Promise<void>
       resend.emails
         .send({
           from: process.env.RESEND_FROM || 'Flowmanic <hello@flowmanic.tech>',
-          to: [process.env.NOTIFICATION_EMAIL || 'hello@flowmanic.tech'],
+          to: [process.env.ORDER_ALERT_EMAIL || process.env.NOTIFICATION_EMAIL || 'hello@flowmanic.tech'],
           subject,
           text,
         })
