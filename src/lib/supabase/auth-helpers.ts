@@ -2,7 +2,7 @@ import { createServerSupabase } from './server';
 import type { ProfileRow } from './types';
 
 export async function getCurrentUserAndProfile(): Promise<{
-  user: { id: string; email?: string } | null;
+  user: { id: string; email?: string; emailConfirmed: boolean } | null;
   profile: ProfileRow | null;
 }> {
   const supabase = await createServerSupabase();
@@ -21,7 +21,7 @@ export async function getCurrentUserAndProfile(): Promise<{
     .maybeSingle();
 
   return {
-    user: { id: user.id, email: user.email },
+    user: { id: user.id, email: user.email, emailConfirmed: Boolean(user.email_confirmed_at) },
     profile: (profile as ProfileRow) || null,
   };
 }

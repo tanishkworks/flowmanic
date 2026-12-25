@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Owner dashboard. White sheets on a pale desk, black for actions, and orange
+   only for "this needs you". Loaded after portal.css and scoped to .adm.
+   ========================================================================== */
+.careers:has(.adm) { background: color-mix(in srgb, var(--stage) 38%, #fff); }
+.careers:has(.adm) :is(.nav, .menu, .footer) { display: none; }
+.careers .adm { font-size: 17px; line-height: 1.45; min-height: 100vh; }
+
+/* ---------- frame: a bar across the top on a phone, a column on a computer ---------- */
+.careers .adm-side { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid var(--line); }
+.careers .adm-brand { display: none; }
+.careers .adm-who { display: none; }
+.careers .adm-nav { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
+.careers .adm-nav a { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px; font: 600 16px/1 var(--sans); color: var(--muted); white-space: nowrap; }
+.careers .adm-nav a:hover { color: var(--ink); }
+.careers .adm-nav a[aria-current] { color: var(--ink); box-shadow: inset 0 -4px 0 var(--go); }
+.careers .adm-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.careers .adm-nav b { min-width: 22px; padding: 4px 6px 3px; border-radius: 11px; background: var(--look); color: var(--ink); font: 700 14px/1 var(--sans); text-align: center; }
+.careers .adm-main { min-width: 0; padding: 24px 16px 80px; display: grid; gap: 20px; align-content: start; }
+
+/* ---------- page head ---------- */
+.careers .adm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.careers .adm-head h1 { font: 700 34px/1.05 var(--display); letter-spacing: -0.035em; }
+.careers .adm-head p { margin-top: 6px; color: var(--body); max-width: 62ch; }
+
+/* ---------- sheets ---------- */
+.careers .adm-sheet { min-width: 0; background: #fff; border-radius: 4px; padding: 20px 18px; box-shadow: 0 1px 2px rgba(40, 44, 48, 0.14), 4px 8px 18px -8px rgba(40, 44, 48, 0.2); }
+.careers .adm-sheet > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 12px; }
+.careers .adm-sheet h2 { font: 700 21px/1.2 var(--sans); letter-spacing: -0.015em; }
+.careers .adm-sheet h3 { font: 700 17px/1.3 var(--sans); }
+.careers .adm-cols { display: grid; gap: 20px; align-items: start; }
+
+/* ---------- numbers ---------- */
+.careers .adm-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.careers .adm-num { display: grid; gap: 6px; align-content: space-between; min-height: 104px; background: #fff; border-radius: 4px; padding: 14px 16px; color: var(--ink); box-shadow: 0 1px 2px rgba(40, 44, 48, 0.14); }
+.careers a.adm-num:hover { box-shadow: 0 1px 2px rgba(40, 44, 48, 0.14), inset 0 0 0 2px var(--go); }
+.careers .adm-num strong { font: 700 34px/1 var(--sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.careers .adm-num small { font-size: 15px; line-height: 1.3; color: var(--body); }
+.careers .adm-num[data-look] { background: var(--look); }
+.careers .adm-num[data-look] small { color: var(--ink); }
+
+/* ---------- lists ---------- */
+.careers .adm-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.careers .adm-list > li:first-child { border-top: 0; }
+.careers .adm-list strong { font-weight: 600; }
+.careers .adm-list small, .careers .adm-quiet { display: block; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.careers .adm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.careers .adm-empty { padding: 18px 0 6px; color: var(--body); max-width: 56ch; }
+
+/* ---------- finding things ---------- */
+.careers .adm-find { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.careers .adm-find input[type='search'] { flex: 1 1 240px; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--edge); border-radius: 8px; background: #fff; font: 400 17px/1.2 var(--sans); color: var(--ink); }
+.careers .adm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.careers .adm-chips button { min-height: 44px; padding: 0 14px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--edge); font: 600 16px/1 var(--sans); color: var(--ink); cursor: pointer; }
+.careers .adm-chips button[aria-pressed='true'] { background: var(--go); color: #fff; box-shadow: none; }
+
+/* ---------- pieces taken from the customer portal, one size smaller ---------- */
+.careers .adm .btn { min-height: 46px; font-size: 17px; }
+.careers .adm .pt-link { font-size: 16px; }
+.careers .adm .pt-btn-sm { min-height: 44px; font-size: 16px; }
+.careers .adm .table { font-size: 16px; width: 100%; }
+.careers .adm .table td small { font-size: 15px; display: block; }
+.careers .adm .status-pill { font-size: 15px; }
+.careers .adm .notice-box { font-size: 17px; }
+.careers .adm .panel-box { box-shadow: 0 1px 2px rgba(40, 44, 48, 0.14), 4px 8px 18px -8px rgba(40, 44, 48, 0.2); border-radius: 4px; padding: 20px 18px; }
+
+@media (min-width: 760px) {
+  .careers .adm-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .careers .adm-main { padding: 32px 28px 96px; }
+  .careers .adm-sheet, .careers .adm .panel-box { padding: 24px 26px; }
+}
+@media (min-width: 1100px) {
+  .careers .adm { display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+  .careers .adm-side { height: 100vh; display: flex; flex-direction: column; border: 0; border-right: 1px solid var(--line); padding: 28px 14px 20px; }
+  .careers .adm-brand { display: block; padding: 0 14px 24px; font: 700 26px/1 var(--display); letter-spacing: -0.04em; color: var(--ink); }
+  .careers .adm-nav { flex-direction: column; gap: 4px; padding: 0; overflow: visible; }
+  .careers .adm-nav a { min-height: 48px; padding: 0 14px; border-radius: 8px; }
+  .careers .adm-nav a:hover { background: var(--wash); }
+  .careers .adm-nav a[aria-current] { background: var(--go); color: #fff; box-shadow: none; }
+  .careers .adm-nav b { margin-left: auto; }
+  .careers .adm-who { display: block; margin-top: auto; padding: 0 14px; font-size: 14px; color: var(--muted); }
+  .careers .adm-who strong { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+  .careers .adm-main { padding: 40px clamp(28px, 3.4vw, 56px) 96px; gap: 24px; max-width: 1320px; width: 100%; }
+  .careers .adm-cols--two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .careers .adm-cols--queue { grid-template-columns: 340px minmax(0, 1fr); }
+}
+/* ---------- each page keeps its own extras in src/components/admin/<page>.module.css ---------- */

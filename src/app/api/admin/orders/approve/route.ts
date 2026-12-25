@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isOwner } from '@/lib/admin/owner';
 import { markOrderPaidAndCreateFulfillment } from '@/lib/payments/fulfillment';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 
@@ -6,7 +7,7 @@ export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   const { user, profile } = await getCurrentUserAndProfile();
-  if (!user || !profile || profile.role !== 'admin') {
+  if (!user || !isOwner({ user, profile })) {
     return NextResponse.json({ error: 'Forbidden — admin access required.' }, { status: 403 });
   }
 

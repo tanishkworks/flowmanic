@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isOwner } from '@/lib/admin/owner';
 import { emailCustomer, readyEmail } from '@/lib/customer-mail';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
@@ -8,7 +9,7 @@ export const runtime = 'nodejs';
 /** Marks a rewrite as done and tells the customer. Pressing it twice sends one email. */
 export async function POST(req: Request) {
   const { user, profile } = await getCurrentUserAndProfile();
-  if (!user || profile?.role !== 'admin') return NextResponse.json({ error: 'Only the team can do this.' }, { status: 403 });
+  if (!user || !isOwner({ user, profile })) return NextResponse.json({ error: 'Only the team can do this.' }, { status: 403 });
   const admin = createAdminSupabase();
   if (!admin) return NextResponse.json({ error: 'The database is not connected.' }, { status: 503 });
 

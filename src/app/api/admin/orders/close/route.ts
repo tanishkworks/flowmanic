@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isOwner } from '@/lib/admin/owner';
 import { markOrderRefunded } from '@/lib/payments/fulfillment';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
@@ -8,7 +9,7 @@ export const runtime = 'nodejs';
 /** "reject": the money never arrived. "refund": the money was sent back, so the work stops too. */
 export async function POST(req: Request) {
   const { user, profile } = await getCurrentUserAndProfile();
-  if (!user || profile?.role !== 'admin') return NextResponse.json({ error: 'Only the team can do this.' }, { status: 403 });
+  if (!user || !isOwner({ user, profile })) return NextResponse.json({ error: 'Only the team can do this.' }, { status: 403 });
 
   const body = (await req.json().catch(() => ({}))) as { order_id?: unknown; action?: unknown };
   const id = String(body.order_id || '');
