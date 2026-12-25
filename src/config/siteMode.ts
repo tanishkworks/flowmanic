@@ -18,7 +18,7 @@ export const SITE_MODE: SiteMode = envMode === 'agency' ? 'agency' : 'careers';
  * ADMIN_EMAILS can order, with Razorpay's test keys and no real money. Turn it on after a full test order has worked:
  * paid, confirmed by the webhook, delivered in the dashboard.
  */
-const OPEN = false;
+const OPEN = true;
 export const ordersOpen: boolean = OPEN || process.env.NEXT_PUBLIC_ORDERS_OPEN === 'true';
 
 /** Links to accounts stay hidden until the shop is open and the database is connected. */
