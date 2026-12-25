@@ -2,32 +2,38 @@
 
 import { track } from '@vercel/analytics';
 import Link from 'next/link';
-import { useId, useState, type ChangeEvent } from 'react';
-import { checkResume, matchJobPost, readResume, type Level, type ResumeText } from '@/lib/resume-check';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
+import { checkResume, matchJob, openResume, rowsOf, type DrawPage, type Finding, type Group, type OpenedResume, type Report, type Row } from '@/lib/resume-check';
 import { brand, formatInr, planMap } from '@/config/brand';
 import s from './ResumeCheck.module.css';
 
 const PRICE = formatInr(planMap.resume_remake.priceInr);
 const MAX_BYTES = 5 * 1024 * 1024;
-const LABEL: Record<Level, string> = { fix: 'Fix this', look: 'Look at this', ok: 'Fine' };
+const SAMPLE = '/sample-resume.pdf';
+const GROUP_TITLE: Record<Group, string> = { reading: 'Reading the file', details: 'Finding your details', wording: 'Wording' };
+
+function verdict(r: Report): string {
+  const urgent = r.findings.some((f) => f.level === 'fix');
+  if (r.score >= 85 && !urgent) return 'Ready to send';
+  if (r.score >= 70) return 'Close. Fix the points below';
+  if (r.score >= 45) return 'Needs work before you apply';
+  return 'Do not send this one yet';
+}
 
 export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean }) {
   const fileId = useId();
-  const postId = useId();
-  const [resume, setResume] = useState<ResumeText | null>(null);
+  const [opened, setOpened] = useState<OpenedResume | null>(null);
   const [name, setName] = useState('');
-  const [post, setPost] = useState('');
+  const [before, setBefore] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const report = useMemo(() => (opened ? checkResume(opened.resume) : null), [opened]);
 
-  async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  async function check(file: File, sample = false) {
     setError('');
-    setResume(null);
-    setCopied(false);
     if (!/\.(pdf|docx)$/i.test(file.name)) {
       setError('Please choose a PDF or a .docx Word file. For an old .doc file, open it in Word and save it as .docx first.');
       return;
@@ -38,9 +44,12 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
     }
     setBusy(true);
     try {
-      setResume(await readResume(file));
-      setName(file.name);
-      track('resume_check_finished');
+      const next = await openResume(new Uint8Array(await file.arrayBuffer()), file.name);
+      setBefore(report && name !== 'Sample resume' && !sample ? report.score : null);
+      setOpened(next);
+      setName(sample ? 'Sample resume' : file.name);
+      setActive(null);
+      track(sample ? 'resume_check_sample' : 'resume_check_finished');
     } catch {
       setError('We could not open this file. If it has a password, remove it. Otherwise export the resume again and retry.');
     } finally {
@@ -48,115 +57,474 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
     }
   }
 
-  const findings = resume ? checkResume(resume) : [];
-  const toFix = findings.filter((f) => f.level !== 'ok').length;
-
-  async function copyFixes() {
-    const list = findings
-      .filter((f) => f.level !== 'ok')
-      .map((f, i) => [`${i + 1}. ${f.title}`, f.detail, ...(f.examples ?? []).map((x) => `   "${x}"`)].join('\n'));
+  async function trySample() {
+    setBusy(true);
     try {
-      await navigator.clipboard.writeText(list.join('\n\n'));
-      setCopied(true);
+      const res = await fetch(SAMPLE);
+      if (!res.ok) throw new Error();
+      await check(new File([await res.blob()], 'sample-resume.pdf'), true);
     } catch {
-      setError('Your browser did not allow copying. Select the list above and copy it instead.');
+      setBusy(false);
+      setError('The sample did not load. Please try again, or choose your own file.');
     }
   }
-  const match = resume && post.trim() ? matchJobPost(resume.text, post) : null;
+
+  useEffect(() => {
+    if (opened) results.current?.focus({ preventScroll: true });
+    if (opened) results.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [opened]);
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file && !busy) void check(file);
+  }
 
   return (
     <div className={s.root}>
-      <div className={s.drop}>
-        <label htmlFor={fileId} className="btn btn-black btn-lg">
-          {busy ? 'Reading…' : resume ? 'Check another file' : 'Choose your resume'}
-        </label>
-        <input id={fileId} className={s.file} type="file" accept=".pdf,.docx" onChange={onFile} disabled={busy} />
-        <p>PDF or Word, up to 5 MB. It is read inside your browser and never uploaded.</p>
+      <div
+        className={s.drop}
+        data-over={over || undefined}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+      >
+        <div className={s.dropRow}>
+          <label htmlFor={fileId} className="btn btn-black btn-lg">
+            {busy ? 'Reading…' : opened ? 'Check another file' : 'Choose your resume'}
+          </label>
+          <input
+            id={fileId}
+            className={s.file}
+            type="file"
+            accept=".pdf,.docx"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void check(file);
+            }}
+          />
+          {opened ? null : (
+            <button type="button" className={s.link} onClick={trySample} disabled={busy}>
+              Try it with a sample resume
+            </button>
+          )}
+        </div>
+        <p>
+          <span className={s.wide}>Or drop the file here. </span>PDF or Word, up to 5 MB. It is read inside your browser and never uploaded.
+        </p>
       </div>
 
-      <div aria-live="polite">
-        {error ? <p className={s.error}>{error}</p> : null}
-        {resume ? (
-          <h2 className="h2">{toFix === 0 ? 'Nothing to fix here' : `${toFix} ${toFix === 1 ? 'thing' : 'things'} to look at`}</h2>
-        ) : null}
-      </div>
+      <div aria-live="polite">{error ? <p className={s.error}>{error}</p> : null}</div>
 
-      {resume ? (
-        <>
-          <p className={s.name}>{name}</p>
-          <ul className={s.list}>
-            {findings.map((f) => (
-              <li key={f.id} data-level={f.level}>
-                <span className={s.tag}>{LABEL[f.level]}</span>
-                <div>
-                  <h3>{f.title}</h3>
-                  <p>{f.detail}</p>
-                  {f.examples?.map((x) => <blockquote key={x}>{x}</blockquote>)}
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <section className={s.block}>
-            <h3>Compare it with a job post</h3>
-            <label htmlFor={postId}>Paste the full job post. We look for about 150 common skills in it.</label>
-            <textarea id={postId} rows={6} value={post} onChange={(e) => setPost(e.target.value)} />
-            {match ? (
-              match.found.length + match.missing.length === 0 ? (
-                <p>We did not recognise any skills in that post. Paste the part that lists the requirements.</p>
-              ) : (
-                <div className={s.match}>
-                  <p>
-                    <strong>In the post and in your resume:</strong> {match.found.join(', ') || 'none'}
-                  </p>
-                  <p>
-                    <strong>In the post, missing from your resume:</strong> {match.missing.join(', ') || 'none'}
-                  </p>
-                  {match.missing.length ? <p>Add a missing skill only if you really have it.</p> : null}
-                </div>
-              )
-            ) : null}
-          </section>
-
-          <section className={s.block}>
-            <h3>The text inside your file</h3>
-            <p>If this is jumbled or has gaps, hiring software may see the same thing. Different software reads files differently.</p>
-            <pre tabIndex={0}>{resume.text || 'No text found.'}</pre>
-          </section>
-
-          <section className={s.offer}>
-            {toFix > 0 ? (
-              <p>
-                <button type="button" className="btn btn-ghost" onClick={copyFixes}>
-                  {copied ? 'Copied' : 'Copy my fix list'}
-                </button>
-              </p>
-            ) : null}
-            <h3>{toFix === 0 ? 'You may not need us' : 'Fix it yourself, or have it rewritten'}</h3>
-            <p>
-              {toFix === 0
-                ? `This check covers layout and basic wording. If you want each line rewritten for one role, the full rewrite is ${PRICE}.`
-                : `Everything above can be fixed for free in Word. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
-            </p>
-            {checkoutOpen ? (
-              <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => track('rewrite_button_pressed')}>
-                Get my resume rewritten
-              </Link>
-            ) : (
-              <>
-                <p>Orders are not open yet, so you cannot pay today. We can email you once when they open.</p>
-                <a
-                  className="btn btn-black"
-                  href={`mailto:${brand.supportEmail}?subject=${encodeURIComponent('Tell me when the resume rewrite opens')}&body=${encodeURIComponent('Please email me when I can order the resume rewrite. The role I want: ')}`}
-                  onClick={() => track('rewrite_notify_pressed')}
-                >
-                  Tell me when it opens
-                </a>
-              </>
-            )}
-          </section>
-        </>
+      {opened && report ? (
+        <div ref={results} tabIndex={-1} className={s.results}>
+          <ScoreSheet report={report} name={name} before={before} />
+          {report.findings[0]?.id === 'no-text' ? (
+            <section className={s.sheet}>
+              <h2>{report.findings[0].title}</h2>
+              <p>{report.findings[0].detail}</p>
+            </section>
+          ) : (
+            <Full key={`${name}${opened.resume.file?.bytes}`} opened={opened} report={report} active={active} setActive={setActive} />
+          )}
+          <Offer report={report} checkoutOpen={checkoutOpen} />
+        </div>
       ) : null}
     </div>
+  );
+}
+
+function ScoreSheet({ report, name, before }: { report: Report; name: string; before: number | null }) {
+  const change = before === null ? 0 : report.score - before;
+  return (
+    <section className={`${s.sheet} ${s.score}`} aria-label="Score">
+      <div>
+        <p className={s.fileName}>{name}</p>
+        <p className={s.big}>
+          <strong>{report.score}</strong>
+          <span> out of 100</span>
+        </p>
+        <h2>{verdict(report)}</h2>
+        {change ? <p className={s.change}>{change > 0 ? `Up ${change} from your last file` : `Down ${-change} from your last file`}</p> : null}
+      </div>
+      <div>
+        <ul className={s.bars}>
+          {report.groups.map((g) => (
+            <li key={g.id}>
+              <span>{g.name}</span>
+              <b>
+                {g.got} of {g.points}
+              </b>
+              <i>
+                <i style={{ width: `${(g.got / g.points) * 100}%` }} data-low={g.got / g.points < 0.7 || undefined} />
+              </i>
+            </li>
+          ))}
+        </ul>
+        <p className={s.small}>
+          This is our own score. It adds up the checks on this page and nothing else. Employers never see it, and their
+          software may work differently.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Full({ opened, report, active, setActive }: { opened: OpenedResume; report: Report; active: string | null; setActive: (id: string | null) => void }) {
+  const { resume, draw } = opened;
+  const rows = useMemo(() => rowsOf(resume), [resume]);
+  const todo = report.findings.filter((f) => f.level !== 'ok');
+  const fine = report.findings.filter((f) => f.level === 'ok');
+  const marked = todo.filter((f) => f.rows?.length);
+  const page = useRef<HTMLDivElement>(null);
+
+  function show(id: string) {
+    setActive(id);
+    const view = page.current;
+    const mark = view?.querySelector<HTMLElement>(`[data-find="${id}"]`);
+    if (!view || !mark) return;
+    const box = view.getBoundingClientRect();
+    if (getComputedStyle(view).overflowY === 'auto') view.scrollTo({ top: view.scrollTop + mark.getBoundingClientRect().top - box.top - 120, behavior: 'smooth' });
+    else mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  return (
+    <>
+      <div className={s.pair}>
+        <section className={s.sheet}>
+          <h2>{todo.length ? `${todo.length} ${todo.length === 1 ? 'thing' : 'things'} to fix, biggest first` : 'Nothing to fix here'}</h2>
+          {todo.length ? null : <p>We found no problems in our checks. Compare it with a job post below before you send it.</p>}
+          <ol className={s.list}>
+            {todo.map((f) => (
+              <FindingItem key={f.id} f={f} mark={marked.indexOf(f) + 1} on={active === f.id} show={show} />
+            ))}
+          </ol>
+          {todo.length ? <CopyList todo={todo} /> : null}
+        </section>
+        <section className={s.pageSide} aria-label="Your resume, marked">
+          <div className={s.pageScroll} ref={page} data-lenis-prevent>
+            <MarkedPage rows={rows} draw={draw} pages={Math.min(resume.pages ?? 1, 3)} marked={marked} active={active} />
+          </div>
+          <p className={s.small}>
+            {marked.length ? 'Orange marks the lines we mean. The numbers match the list.' : 'No single line needs a mark.'}
+            {draw ? '' : ' Word files show here as plain text.'}
+          </p>
+        </section>
+      </div>
+
+      <JobSheet opened={opened} />
+      <FormSheet report={report} />
+
+      <section className={s.sheet}>
+        <details className={s.more}>
+          <summary>
+            {fine.length} {fine.length === 1 ? 'check' : 'checks'} passed
+          </summary>
+          {(Object.keys(GROUP_TITLE) as Group[]).map((g) => {
+            const own = fine.filter((f) => f.group === g);
+            return own.length ? (
+              <div key={g} className={s.passed}>
+                <h3>{GROUP_TITLE[g]}</h3>
+                <ul>
+                  {own.map((f) => (
+                    <li key={f.id}>
+                      <b>{f.title}</b> <span>{f.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null;
+          })}
+        </details>
+        <details className={s.more}>
+          <summary>The raw text inside your file</summary>
+          <p>If this is jumbled or has gaps, hiring software may see the same thing.</p>
+          <pre tabIndex={0} data-lenis-prevent>{resume.text || 'No text found.'}</pre>
+        </details>
+      </section>
+    </>
+  );
+}
+
+function FindingItem({ f, mark, on, show }: { f: Finding; mark: number; on: boolean; show: (id: string) => void }) {
+  const gain = Math.round(f.points - f.got);
+  return (
+    <li data-level={f.level} data-on={on || undefined}>
+      <div className={s.itemHead}>
+        <h3>{f.title}</h3>
+        <span className={s.gain}>{gain > 0 ? `+${gain}` : 'under 1'}<span className="sr-only"> points if fixed</span></span>
+      </div>
+      <p>{f.detail}</p>
+      {f.examples?.map((x) => <blockquote key={x}>{x}</blockquote>)}
+      {mark ? (
+        <button type="button" className={s.showBtn} onClick={() => show(f.id)}>
+          <span>{mark}</span> Show on my resume
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+/** The resume as it looks, with a highlighter over the lines the list talks about. */
+function MarkedPage({ rows, draw, pages, marked, active }: { rows: Row[]; draw?: DrawPage; pages: number; marked: Finding[]; active: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!draw || failed) {
+    return (
+      <div className={s.textPage}>
+        {rows.map((r, i) => {
+          const f = marked.find((m) => m.id === active && m.rows?.includes(i)) ?? marked.find((m) => m.rows?.includes(i));
+          return (
+            <p key={i} data-find={f?.id} data-on={(f && f.id === active) || undefined}>
+              {f && f.rows?.[0] === i ? <b className={s.badge}>{marked.indexOf(f) + 1}</b> : null}
+              {f ? <mark>{r.text}</mark> : r.text}
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <>
+      {Array.from({ length: pages }, (_, i) => (
+        <DrawnPage key={i} n={i + 1} rows={rows} draw={draw} marked={marked} active={active} onFail={() => setFailed(true)} />
+      ))}
+    </>
+  );
+}
+
+function DrawnPage({ n, rows, draw, marked, active, onFail }: { n: number; rows: Row[]; draw: DrawPage; marked: Finding[]; active: string | null; onFail: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [scale, setScale] = useState(0);
+  const fail = useRef(onFail);
+  fail.current = onFail;
+
+  useEffect(() => {
+    let gone = false;
+    const el = canvas.current;
+    const width = box.current?.clientWidth;
+    if (!el || !width) return;
+    // Drawn off the page first, because React runs effects twice while developing and two drawings on one canvas clash
+    const paper = document.createElement('canvas');
+    draw(n, paper, width)
+      .then((r) => {
+        if (gone) return;
+        el.width = paper.width;
+        el.height = paper.height;
+        el.getContext('2d')?.drawImage(paper, 0, 0);
+        setScale(r.scale / width);
+      })
+      .catch(() => !gone && fail.current());
+    return () => {
+      gone = true;
+    };
+  }, [draw, n]);
+
+  return (
+    <div className={s.drawn} ref={box}>
+      <canvas ref={canvas} role="img" aria-label={`Page ${n} of your resume`} />
+      {/* Places are shares of the page width, so the marks stay right when the window changes size */}
+      {scale
+        ? marked.flatMap((f, k) =>
+            (f.rows ?? []).map((i, at) => {
+              const r = rows[i];
+              if (!r || r.page !== n || r.x === undefined || r.y === undefined) return null;
+              const size = r.size ?? 10;
+              const unit = (pt: number) => `${pt * scale * 100}cqw`;
+              return (
+                <span key={`${f.id}${i}`} className={s.mark} data-find={f.id} data-on={f.id === active || undefined} style={{ left: unit(r.x - 3), top: unit(r.y - size * 0.95), width: unit((r.w ?? 40) + 6), height: unit(size * 1.35) }}>
+                  {at === 0 ? <b className={s.badge} style={{ left: `calc(-1 * min(22px, ${unit(Math.max(r.x - 3, 0))}))` }}>{k + 1}</b> : null}
+                </span>
+              );
+            }),
+          )
+        : null}
+    </div>
+  );
+}
+
+function CopyList({ todo }: { todo: Finding[] }) {
+  const [state, setState] = useState<'' | 'done' | 'no'>('');
+  async function copy() {
+    const text = todo.map((f, i) => [`${i + 1}. ${f.title}`, f.detail, ...(f.examples ?? []).map((x) => `   "${x}"`)].join('\n')).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setState('done');
+    } catch {
+      setState('no');
+    }
+  }
+  return (
+    <p className={s.copy}>
+      <button type="button" className="btn btn-ghost" onClick={copy}>
+        {state === 'done' ? 'Copied' : 'Copy this list'}
+      </button>
+      {state === 'no' ? <span role="status">Your browser did not allow copying. Select the list and copy it instead.</span> : null}
+    </p>
+  );
+}
+
+function JobSheet({ opened }: { opened: OpenedResume }) {
+  const postId = useId();
+  const [post, setPost] = useState('');
+  const late = useDeferredValue(post);
+  const counted = useRef(false);
+  const m = useMemo(() => (late.trim().length > 20 ? matchJob(opened.resume, late) : null), [late, opened]);
+  const missing = m?.skills.filter((x) => !x.where) ?? [];
+  const has = m?.skills.filter((x) => x.where) ?? [];
+  const listed = has.filter((x) => x.where === 'listed' && !x.extra);
+
+  useEffect(() => {
+    if (!m || counted.current) return;
+    counted.current = true;
+    track('job_match_used');
+  }, [m]);
+
+  return (
+    <section className={s.sheet}>
+      <h2>Compare it with a job post</h2>
+      <div className={s.job}>
+        <div>
+          <label htmlFor={postId}>Paste the whole job post, title included.</label>
+          <textarea id={postId} rows={m ? 12 : 7} value={post} onChange={(e) => setPost(e.target.value)} data-lenis-prevent />
+        </div>
+        <div aria-live="polite">
+          {!m ? (
+            <p className={s.quiet}>You will see how many of its skills your resume names, which are missing, and whether the job is right for your experience at all.</p>
+          ) : (
+            <>
+              {m.percent === null ? (
+                <p>We did not recognise any skills in that post. Paste the part that lists the requirements.</p>
+              ) : (
+                <p className={s.big}>
+                  <strong>{m.percent}%</strong>
+                  <span>
+                    {' '}
+                    of the skills, {has.length} of {m.skills.length}
+                  </span>
+                </p>
+              )}
+              {missing.length ? (
+                <>
+                  <h3>Missing from your resume</h3>
+                  <ul className={s.chips}>
+                    {missing.map((x) => (
+                      <li key={x.name} data-missing>
+                        {x.name}
+                        {x.asked > 1 ? <span> named {x.asked} times</span> : x.extra ? <span> nice to have</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={s.small}>Add a skill only if you really have it. You will be asked about it.</p>
+                </>
+              ) : null}
+              {has.length ? (
+                <>
+                  <h3>Already there</h3>
+                  <ul className={s.chips}>
+                    {has.map((x) => (
+                      <li key={x.name}>{x.name}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              <ul className={s.notes}>
+                {listed.length ? (
+                  <li>
+                    {listed.slice(0, 4).map((x) => x.name).join(', ')} {listed.length === 1 ? 'is' : 'are'} only in your skills list. Name {listed.length === 1 ? 'it' : 'them'} in a project
+                    or job too, so a person can see you used {listed.length === 1 ? 'it' : 'them'}.
+                  </li>
+                ) : null}
+                {m.general.length ? (
+                  <li>
+                    The post also asks for {m.general.slice(0, 4).join(', ').toLowerCase().replace('english', 'English')}. We do not count these. Writing the word proves nothing, so show it with something you did.
+                  </li>
+                ) : null}
+                {m.years ? (
+                  <li>
+                    The post asks for {m.years} {m.years === 1 ? 'year' : 'years'} of experience or more. {m.years >= 2 ? 'If you are a fresher, no resume will fix that. Look for posts that take freshers.' : 'Internships may count, so give their dates.'}
+                  </li>
+                ) : null}
+                {m.degree && !m.degree.found ? <li>It mentions {m.degree.asked}. We did not find one in your resume.</li> : null}
+                {m.title && !m.title.found ? <li>The job title “{m.title.text}” is not in your resume. If it fits you, put it under your name.</li> : null}
+                {m.others.length ? <li>Other names in the post that your resume does not have: {m.others.join(', ')}. Some may be the company&rsquo;s own words.</li> : null}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** What a hiring system would put in its form, so a person can see at once what it got wrong. */
+function FormSheet({ report }: { report: Report }) {
+  const p = report.profile;
+  const fields: [string, string | null][] = [
+    ['Name', p.name],
+    ['Email', p.email],
+    ['Phone', p.phone],
+    ['City', p.city],
+    ['Links', p.links.join('\n') || null],
+    ['Education', p.education.map((e) => [e.title, e.year, e.marks].filter(Boolean).join(', ')).join('\n') || null],
+    ['Experience', p.experience.map((e) => [e.title, e.dates].filter(Boolean).join(', ')).join('\n') || null],
+    ['Projects', p.projects.map((e) => [e.title, e.dates].filter(Boolean).join(', ')).join('\n') || null],
+    ['Skills', p.skills.join(', ') || null],
+  ];
+  // A fresher may have only projects. But work under a heading software does not know is a real miss.
+  const lost = report.findings.some((f) => f.id === 'odd-headings') && !p.experience.length;
+  const optional = new Set(['Links', p.experience.length ? 'Projects' : lost ? '' : 'Experience']);
+  return (
+    <section className={s.sheet}>
+      <h2>What software can fill in about you</h2>
+      <p>
+        Many hiring systems read your resume and fill in a form like this one. We did the same with our own reader. If something
+        here is wrong or empty, another system may get it wrong too.
+      </p>
+      <dl className={s.form}>
+        {fields.map(([k, v]) => (
+          <div key={k} data-empty={(!v && !optional.has(k)) || undefined}>
+            <dt>{k}</dt>
+            <dd>{v ?? 'Not found'}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Offer({ report, checkoutOpen }: { report: Report; checkoutOpen: boolean }) {
+  const clean = report.findings.every((f) => f.level === 'ok');
+  return (
+    <section className={`${s.sheet} ${s.offer}`}>
+      <h2>{clean ? 'You may not need us' : 'Fix it yourself, or have it rewritten'}</h2>
+      <p>
+        {clean
+          ? `These checks cover layout, details and basic wording. If you want each line rewritten for one role, the full rewrite is ${PRICE}.`
+          : `Everything above can be fixed for free in Word, then checked here again. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
+      </p>
+      {checkoutOpen ? (
+        <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => track('rewrite_button_pressed')}>
+          Get my resume rewritten
+        </Link>
+      ) : (
+        <>
+          <p>Orders are not open yet, so you cannot pay today. We can email you once when they open.</p>
+          <a
+            className="btn btn-black"
+            href={`mailto:${brand.supportEmail}?subject=${encodeURIComponent('Tell me when the resume rewrite opens')}&body=${encodeURIComponent('Please email me when I can order the resume rewrite. The role I want: ')}`}
+            onClick={() => track('rewrite_notify_pressed')}
+          >
+            Tell me when it opens
+          </a>
+        </>
+      )}
+    </section>
   );
 }

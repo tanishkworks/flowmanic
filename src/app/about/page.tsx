@@ -45,7 +45,7 @@ function CareersAbout() {
 
           <h2>How it works</h2>
           <p>
-            Start with the free resume check. It shows the text software finds in your file and what to fix. You can fix it yourself, or we rewrite the whole resume for one role within {brand.remakeTurnaroundHours} hours of your payment being confirmed. AI helps us write it.
+            Start with the free resume check. It scores your file, marks the lines to fix and compares it with a job post. You can fix it yourself, or we rewrite the whole resume for one role within {brand.remakeTurnaroundHours} hours of your payment being confirmed. AI helps us write it.
           </p>
 
           <h2>What we will not do</h2>

@@ -319,3 +319,11 @@ html:has(body.careers) { --blue: #111111; --blue-deep: #000000; }
 .careers .auth-google { margin: 24px 0 20px; }
 .careers .auth-google > div { min-height: 44px; display: flex; justify-content: center; }
 .careers .auth-google p { margin: 18px 0 0; text-align: center; font-size: 16px; }
+
+/* ---------- resume checker: what it covers ---------- */
+.careers .check-covers { margin-top: clamp(56px, 7vw, 96px); max-width: 1000px; }
+.careers .check-covers h2 { font: 700 clamp(28px, 2.6vw, 40px)/1.1 var(--display); letter-spacing: -0.035em; margin-bottom: 22px; }
+.careers .check-covers dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 26px 56px; margin-bottom: 30px; }
+.careers .check-covers dt { font-weight: 700; font-size: 21px; }
+.careers .check-covers dd { margin: 4px 0 0; color: var(--body); }
+.careers .check-covers p { max-width: 66ch; }
