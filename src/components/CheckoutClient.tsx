@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { applicationsOpen, brand, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
@@ -54,6 +54,10 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
   const [locations, setLocations] = useState('Bengaluru, Pune, Remote');
   const [couponCode, setCouponCode] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
+
+  // Sent with the order, so pressing the button twice or trying again after a lost connection cannot make two orders
+  const requestKey = useRef('');
+  const uploaded = useRef<{ file: File; path: string } | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -115,7 +119,9 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
       const supabase = createClient();
       let resumePath: string | null = null;
 
-      if (resumeFile && supabase) {
+      if (resumeFile && uploaded.current?.file === resumeFile) {
+        resumePath = uploaded.current.path;
+      } else if (resumeFile && supabase) {
         if (resumeFile.size > MAX_FILE_BYTES) {
           setError('Resume file must be under 5 MB.');
           return;
@@ -129,14 +135,18 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           setError(uploadProblem(upErr.message));
           return;
         }
+        uploaded.current = { file: resumeFile, path: resumePath };
       }
 
+      requestKey.current ||= crypto.randomUUID();
       const res = await fetch('/api/payments/create-order', {
         method: 'POST',
+        signal: AbortSignal.timeout?.(30_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           plan_slug: plan.slug,
           coupon_code: couponCode.trim() || undefined,
+          request_key: requestKey.current,
           intake_data: {
             full_name: fullName.trim(),
             email: userEmail,
@@ -155,6 +165,12 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
         return;
       }
 
+      if (data.again) {
+        // Already saved by an earlier press. Its own page has the payment step.
+        window.location.assign(`/checkout/${plan.slug}?order=${data.order.id}`);
+        return;
+      }
+
       const session = data.checkout as CreateCheckoutSessionResult;
       if (session.redirectUrl) {
         window.location.href = session.redirectUrl;
@@ -166,8 +182,8 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
       window.history.replaceState(null, '', `/checkout/${plan.slug}?order=${data.order.id}`);
       setCheckoutInfo(session);
       if (session.razorpay) await openRazorpay(session.razorpay, data.order.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Checkout error.');
+    } catch {
+      setError('We got no answer. Check your internet and press the button again. You will not get two orders, and nothing was paid.');
     } finally {
       setLoading(false);
     }
@@ -266,6 +282,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
 
       const res = await fetch('/api/payments/submit-proof', {
         method: 'POST',
+        signal: AbortSignal.timeout?.(30_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           order_id: createdOrderId,

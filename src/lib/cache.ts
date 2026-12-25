@@ -1,4 +1,5 @@
 import type Redis from 'ioredis';
+import { logError } from '@/lib/log';
 
 /**
  * Server-side cache.
@@ -25,11 +26,11 @@ export function getRedis(): Promise<Redis | null> {
           enableOfflineQueue: false,
           connectTimeout: 3_000,
         });
-        client.on('error', (err: Error) => console.error('[redis]', err.message));
+        client.on('error', (err: Error) => logError('redis', 'failed', err.message));
         return client;
       })
       .catch((err: Error) => {
-        console.error('[redis] unavailable, using memory cache:', err.message);
+        logError('redis', 'unavailable, using memory cache', err);
         return null;
       });
   }
@@ -119,7 +120,7 @@ export async function invalidate(prefix: string): Promise<number> {
         }
       } while (cursor !== '0');
     } catch (err) {
-      console.error('[cache] invalidate failed:', (err as Error).message);
+      logError('cache', 'invalidate failed', err);
     }
   }
   return removed;

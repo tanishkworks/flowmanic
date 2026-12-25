@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import type { LeadInput } from './validation';
+import { logError } from '@/lib/log';
 
 async function post(url: string, payload: unknown) {
   const res = await fetch(url, {
@@ -113,7 +114,7 @@ export async function notifyLead(lead: LeadInput, id: string | null): Promise<vo
 
   const results = await Promise.allSettled(jobs);
   for (const r of results) {
-    if (r.status === 'rejected') console.error('[notify] webhook failed:', (r.reason as Error).message);
+    if (r.status === 'rejected') logError('notify', 'webhook failed', r.reason);
   }
 }
 

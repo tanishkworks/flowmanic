@@ -1,4 +1,5 @@
 import { tidy } from '../jobs/text';
+import { logError } from '@/lib/log';
 
 export const MAX_RESUME_BYTES = 10 * 1024 * 1024;
 const MIN_LETTERS = 150;
@@ -64,7 +65,7 @@ export async function extractResumeText(bytes: Uint8Array, filename: string): Pr
     }
   } catch (e) {
     if (e instanceof TooLarge) throw e;
-    console.error('[resume] could not read file:', (e as Error).message);
+    logError('resume', 'could not read file', e);
     throw new Error(BROKEN);
   }
   text = tidy(text);

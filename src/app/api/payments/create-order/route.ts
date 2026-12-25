@@ -3,10 +3,11 @@ import { brand, isPlanOpen, planMap } from '@/config/brand';
 import { isCustomerFile } from '@/lib/admin/rewrites';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
-import { couponUses, rewritesFull } from '@/lib/payments/orders';
+import { couponUses, orderIdFor, placedOrder, placeOrder, rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 import type { IntakeData, PlanSlug } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -18,6 +19,8 @@ const INTAKE_FIELDS = [
 interface CreateOrderBody {
   plan_slug?: string;
   coupon_code?: string;
+  /** Made by the browser, one for each time the checkout page is opened. */
+  request_key?: string;
   intake_data?: IntakeData;
 }
 
@@ -55,6 +58,20 @@ export async function POST(req: Request) {
     if (!admin) {
       return NextResponse.json({ error: 'Payments are not set up yet.' }, { status: 503 });
     }
+
+    // Only text is stored, and only so much of it, whatever the browser sends
+    const intakeData = Object.fromEntries(
+      INTAKE_FIELDS.flatMap((k) => {
+        const v = (body.intake_data as Record<string, unknown> | undefined)?.[k];
+        return typeof v === 'string' ? [[k, v.trim().slice(0, 2000)]] : [];
+      }),
+    ) as IntakeData;
+
+    // The same form sent again gets the order it already made, before any limit below can refuse it
+    const rawCoupon = (typeof body.coupon_code === 'string' ? body.coupon_code : '').trim().toUpperCase();
+    const orderId = orderIdFor(user.id, body.request_key, [planSlug, rawCoupon, intakeData]);
+    const placed = orderId && (await placedOrder(admin, user.id, orderId));
+    if (placed) return NextResponse.json({ order: placed, again: true });
 
     // Unpaid orders cost nothing to make, so a script could fill the team's list
     const { count: recent } = await admin
@@ -100,7 +117,6 @@ export async function POST(req: Request) {
 
     // Optional DB-backed coupon validation
     let appliedCoupon: string | null = null;
-    const rawCoupon = (typeof body.coupon_code === 'string' ? body.coupon_code : '').trim().toUpperCase();
     if (rawCoupon) {
       const { data: coupon } = await admin
         .from('coupons')
@@ -130,13 +146,6 @@ export async function POST(req: Request) {
     }
 
     const adapter = getPaymentAdapter(getActivePaymentMode(open === 'test'));
-    // Only text is stored, and only so much of it, whatever the browser sends
-    const intakeData = Object.fromEntries(
-      INTAKE_FIELDS.flatMap((k) => {
-        const v = (body.intake_data as Record<string, unknown> | undefined)?.[k];
-        return typeof v === 'string' ? [[k, v.trim().slice(0, 2000)]] : [];
-      }),
-    ) as IntakeData;
     // Files are named by the browser, so only accept one from this customer's own folder
     const resumePath = intakeData.resume_path || '';
     if (resumePath && (!resumePath.startsWith(`${user.id}/uploads/`) || resumePath.includes('..'))) {
@@ -162,24 +171,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const { data: order, error: orderErr } = await admin
-      .from('orders')
-      .insert({
-        user_id: user.id,
-        plan_slug: planSlug,
-        amount_inr: authoritativeAmount,
-        currency: 'INR',
-        coupon_code: appliedCoupon,
-        payment_provider: open === 'test' ? RAZORPAY_TEST : adapter.providerName,
-        intake_data: intakeData,
-        status: 'created',
-      })
-      .select('*')
-      .single();
-
-    if (orderErr || !order) {
-      throw new Error(orderErr?.message || 'no order came back');
-    }
+    const { order, again } = await placeOrder(admin, {
+      ...(orderId ? { id: orderId } : {}),
+      user_id: user.id,
+      plan_slug: planSlug,
+      amount_inr: authoritativeAmount,
+      currency: 'INR',
+      coupon_code: appliedCoupon,
+      payment_provider: open === 'test' ? RAZORPAY_TEST : adapter.providerName,
+      intake_data: intakeData,
+      status: 'created',
+    });
+    if (again) return NextResponse.json({ order, again });
 
     const returnUrl = `${brand.url.replace(/\/$/, '')}/dashboard?order=${order.id}`;
 
@@ -214,7 +217,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     // The reason can name tables and settings, so it goes to our log and not to the browser
-    console.error('[orders] not created:', err instanceof Error ? err.message : err);
+    logError('orders', 'not created', err);
     return NextResponse.json({ error: 'We could not start the payment. No money was taken. Please try again in a minute.' }, { status: 500 });
   }
 }

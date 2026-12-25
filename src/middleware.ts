@@ -2,7 +2,8 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminConfigured, isAuthorizedAdmin } from '@/lib/auth';
 import { isCareersMode } from '@/config/siteMode';
-import { supabasePublicKey, supabaseUrl } from '@/lib/supabase/env';
+import { cookieOptions, supabasePublicKey, supabaseUrl } from '@/lib/supabase/env';
+import { databaseFetch } from '@/lib/timeout';
 
 const LEGACY_AGENCY_PATHS = [
   '/services',
@@ -16,6 +17,8 @@ function isLegacyAgencyPath(pathname: string): boolean {
   return LEGACY_AGENCY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+const needsSignIn = (path: string) => path === '/dashboard' || path === '/admin' || (path.startsWith('/admin/') && path !== '/admin/locked');
+
 /**
  * Renews the customer's login and saves it back to their browser. Pages rendered on the server
  * cannot save cookies themselves, so without this people get signed out after about an hour.
@@ -25,6 +28,8 @@ async function refreshSession(req: NextRequest): Promise<NextResponse> {
   if (!supabaseUrl || !supabasePublicKey) return res;
 
   const supabase = createServerClient(supabaseUrl, supabasePublicKey, {
+    cookieOptions,
+    global: { fetch: databaseFetch },
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll(toSet) {
@@ -71,6 +76,14 @@ export async function middleware(req: NextRequest) {
       status: 401,
       headers: { 'WWW-Authenticate': 'Basic realm="Flowmanic admin", charset="UTF-8"', 'Cache-Control': 'no-store' },
     });
+  }
+
+  // Without a sign-in cookie there is nobody to look up. The pages still check who it is themselves.
+  if (supabaseUrl && needsSignIn(pathname) && !req.cookies.getAll().some((c) => /^sb-.+-auth-token/.test(c.name))) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = `?next=${encodeURIComponent(pathname + req.nextUrl.search)}`;
+    return NextResponse.redirect(url, 307);
   }
 
   return refreshSession(req);

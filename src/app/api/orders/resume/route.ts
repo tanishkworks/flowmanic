@@ -4,6 +4,7 @@ import { brand } from '@/config/brand';
 import { alertTeam } from '@/lib/alerts';
 import { attachResume } from '@/lib/payments/orders';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ok: true, received: true });
   } catch (e) {
-    console.error('[orders] resume not attached:', e instanceof Error ? e.message : e);
+    logError('orders', 'resume not attached', e);
     return NextResponse.json({ error: 'Your resume was uploaded, but it did not reach your order. Please save again.' }, { status: 500 });
   }
 }

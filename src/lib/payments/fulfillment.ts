@@ -4,6 +4,7 @@ import { brand, formatInr, planMap } from '@/config/brand';
 import { emailCustomer, paidEmail } from '@/lib/customer-mail';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import type { OrderRow, PlanSlug } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 
 /**
  * Idempotently marks an order as 'paid' and creates its matching service_fulfillments row
@@ -58,7 +59,7 @@ export async function markOrderPaidAndCreateFulfillment(
     }
     if (changed?.length && order.coupon_code) {
       const { error: couponErr } = await admin.rpc('redeem_coupon', { p_code: order.coupon_code });
-      if (couponErr) console.error('[coupons] use not counted:', couponErr.message);
+      if (couponErr) logError('coupons', 'use not counted', couponErr.message);
     }
     if (!changed?.length) {
       // Someone else changed it first. Carry on only if they marked it paid.
@@ -116,7 +117,7 @@ export async function markOrderPaidAndCreateFulfillment(
       const ensure = deps.ensureCampaign ?? (await import('@/lib/apply/campaign')).ensureCampaign;
       await ensure(fulfillmentId);
     } catch (err) {
-      console.error('[campaign] not created for a paid order:', err instanceof Error ? err.message : 'unknown error');
+      logError('campaign', 'not created for a paid order', err);
     }
   }
 
@@ -168,7 +169,7 @@ export async function getRemainingWeeklySlots(): Promise<{ cap: number; used: nu
       .in('status', ['pending_verification', 'paid'])
       .gte('created_at', weekAgo);
 
-    if (error) console.error('[slots] count failed:', error.message);
+    if (error) logError('slots', 'count failed', error);
     const used = count ?? 0;
     return { cap, used, remaining: Math.max(0, cap - used) };
   } catch {

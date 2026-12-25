@@ -17,6 +17,7 @@ import {
 } from '@/components/portal/shared';
 import type { FulfillmentRow, IntakeData, JobApplicationRow } from '@/lib/supabase/types';
 import { companyKey, type Campaign, type CampaignAnswers, type CampaignStatus, type GmailStatus, type Job, type JobMatch, type MatchOutcome } from './types';
+import { logError } from '@/lib/log';
 
 type Db = NonNullable<ReturnType<typeof createAdminSupabase>>;
 const OPEN: CampaignStatus[] = ['setup', 'running', 'paused'];
@@ -37,7 +38,7 @@ function db(): Db {
 /** Stops on a database error instead of treating it as "no rows". The detail goes to the server log only. */
 function must<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) {
-    console.error('[campaign]', res.error.message);
+    logError('campaign', 'failed', res.error.message);
     throw new PortalError('Something went wrong on our side. Please try again.', 500);
   }
   return res.data;

@@ -3,6 +3,7 @@ import type { GmailStatus } from '@/lib/apply/types';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { open, seal, tokenKey } from './crypto';
 import { refreshAccessToken, revokeAtGoogle, type AccessResult, type Fetch } from './oauth';
+import { logError } from '@/lib/log';
 
 export interface GmailConnection {
   user_id: string;
@@ -22,7 +23,7 @@ export async function getGmailStatus(userId: string): Promise<GmailStatus> {
   const db = createAdminSupabase();
   if (!db) return NOT_CONNECTED;
   const { data, error } = await db.from('gmail_connections').select(COLUMNS).eq('user_id', userId).maybeSingle();
-  if (error) console.error('[gmail] status not read:', error.message);
+  if (error) logError('gmail', 'status not read', error);
   if (!data) return NOT_CONNECTED;
   const connected = data.status === 'active' && Boolean(data.refresh_token_enc);
   return { connected, address: data.gmail_address, needsReconnect: !connected };
@@ -71,7 +72,7 @@ export async function closeConnection(db: SupabaseClient, conn: GmailConnection,
     .update({ status, last_error: reason, ...(status === 'revoked' ? { refresh_token_enc: null } : {}) })
     .eq('user_id', conn.user_id)
     .eq('refresh_token_enc', conn.refresh_token_enc ?? '');
-  if (error) console.error('[gmail] connection not updated:', error.message);
+  if (error) logError('gmail', 'connection not updated', error);
 }
 
 /** A short-lived key for sending. A permission that Google says is gone is marked 'revoked'. */

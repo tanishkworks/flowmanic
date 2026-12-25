@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         </h1>
         <div className="prose-block">
           <p>
-            Last updated: 24 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
+            Last updated: 25 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
             else handles it. Questions go to {mail}.
           </p>
 
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
           <p>
             You can change your preferences and resume in your dashboard. To get a copy of your data, correct it, or
             delete your account and files, write to {mail} from your account email. We keep your data until you ask us to
-            delete it. We may have to keep payment records longer for tax and accounting.
+            delete it. Deleted data stays in our private nightly backups for up to 14 more days. We may have to keep payment records longer for tax and accounting.
           </p>
 
           <h2>8. Changes</h2>

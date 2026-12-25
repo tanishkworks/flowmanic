@@ -3,6 +3,7 @@ import { disconnectGmail } from '@/lib/gmail/connection';
 import { jsonError } from '@/lib/http';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { logError, logWarn } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -14,10 +15,10 @@ export async function POST() {
   if (!db) return jsonError(503, 'Your account is not available right now. Please try again later.');
   try {
     const { revoked } = await disconnectGmail(db, user.id);
-    if (!revoked) console.warn('[gmail] removed here, but Google did not confirm the cancellation');
+    if (!revoked) logWarn('gmail', 'removed here, but Google did not confirm the cancellation');
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error('[gmail] disconnect failed:', (e as Error).message);
+    logError('gmail', 'disconnect failed', e);
     return jsonError(500, 'Gmail could not be disconnected. Please try again.');
   }
 }

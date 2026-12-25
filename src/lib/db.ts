@@ -1,4 +1,5 @@
 import { Pool, type QueryResultRow } from 'pg';
+import { logError } from '@/lib/log';
 
 /**
  * One connection pool per server process (reused across requests and hot reloads).
@@ -23,7 +24,7 @@ function createPool(): Pool {
     ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined,
   });
   // An idle client erroring (e.g. DB restart) must not crash the process
-  pool.on('error', (err) => console.error('[pg] idle client error:', err.message));
+  pool.on('error', (err) => logError('pg', 'idle client error', err.message));
   return pool;
 }
 

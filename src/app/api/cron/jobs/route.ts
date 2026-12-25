@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cronAuthError } from '@/lib/apply/cron-auth';
 import { runJobsTick } from '@/lib/jobs/tick';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
   try {
     return NextResponse.json(await runJobsTick(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
-    console.error('[jobs] tick failed:', (e as Error).message);
+    logError('jobs', 'tick failed', e);
     return NextResponse.json({ error: 'The job run failed. The next run will try again.' }, { status: 500 });
   }
 }

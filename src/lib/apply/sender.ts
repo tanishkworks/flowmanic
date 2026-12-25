@@ -8,6 +8,7 @@ import { replyAddress } from '@/lib/replies/address';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { recordApplication } from './record';
 import { companyKey, type Campaign, type Job, type JobMatch } from './types';
+import { logError, logWarn } from '@/lib/log';
 
 const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 5.5 * 3_600_000; // India has no daylight saving time
@@ -176,7 +177,7 @@ async function failStale(tick: Tick, only?: string[]): Promise<void> {
   // The real clock, because the database set claimed_at with its own
   q = q.lt('claimed_at', new Date(Date.now() - STALE_MS).toISOString());
   const { data, error } = await q.select('id');
-  if (error) console.error('[send] stale emails not closed:', error.message);
+  if (error) logError('send', 'stale emails not closed', error);
   tick.result.failed += data?.length ?? 0;
 }
 
@@ -366,12 +367,12 @@ async function sendClaimed(
     result.sent++;
     await saveSent(tick, campaign, match, res.id);
     await recordApplication({ ...match, status: 'sent' }, job, campaign).catch((e: Error) => {
-      console.error('[send] sent, but the log was not updated:', e.message);
+      logError('send', 'sent, but the log was not updated', e);
     });
     return 'sent';
   }
 
-  console.warn(`[send] campaign ${campaign.id}: ${res.detail}`);
+  logWarn('send', `campaign ${campaign.id}: ${res.detail}`);
   if (res.kind === 'not_sent') {
     // claimed_at stays, so the try still counts towards today
     await settle({ status: 'ready', error: 'Gmail did not take this email. We will try again.' });

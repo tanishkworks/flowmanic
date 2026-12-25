@@ -5,11 +5,12 @@ import { applicationsOpen } from '@/config/brand';
 import { requireOwner } from '@/lib/admin/owner';
 import { countOpenJobs, listCampaigns } from '@/lib/apply/campaign';
 import type { ProfileRow } from '@/lib/supabase/types';
+import { logError } from '@/lib/log';
 
 export const metadata: Metadata = { title: 'Matched jobs' };
 
 const failed = (e: unknown) => {
-  console.error('[admin jobs]', e instanceof Error ? e.message : e);
+  logError('admin', 'jobs not read', e);
   return null;
 };
 

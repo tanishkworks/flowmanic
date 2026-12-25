@@ -129,6 +129,17 @@ $$);
 - After 30 minutes, run `select status_code, error_msg, created from net._http_response order by created desc limit 10;`. You want 200. 401 means the two secrets differ, and 503 means a setting is missing.
 - To change the secret later: `select vault.update_secret((select id from vault.secrets where name = 'flowmanic_cron_secret'), 'NEW-SECRET');` and update `CRON_SECRET` too.
 
+**Backups**
+
+- Every night at about 02:00 in India the site saves all customer and order rows as one file in the private `backups` folder in Supabase Storage. It keeps 14 days and tells you when a night fails.
+- Not in it: passwords, the files customers upload, and the secret Gmail tokens. The folder is in the same Supabase project, so it helps when rows are deleted by mistake, not when the whole project is lost. Supabase's paid plan makes its own backups.
+- To put deleted rows back, follow the steps at the top of `scripts/restore-backup.ts`. Rows that still exist are not changed.
+
+**Publishing safely**
+
+- Vercel runs all tests before it builds (`buildCommand` in `vercel.json`). When one fails, nothing is published and the old version stays online.
+- When a published version misbehaves, open Deployments in Vercel and press Instant Rollback.
+
 **9. Try it yourself**
 
 - Set `NEXT_PUBLIC_APPLICATIONS_OPEN=true` and deploy.

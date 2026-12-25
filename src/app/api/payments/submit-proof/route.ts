@@ -4,6 +4,7 @@ import { alertTeam } from '@/lib/alerts';
 import { emailCustomer, receivedEmail } from '@/lib/customer-mail';
 import { cleanReference, submitReference } from '@/lib/payments/orders';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
+import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
 
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ok: true, order: res.order });
   } catch (err) {
-    console.error('[submit-proof]', err instanceof Error ? err.message : err);
+    logError('submit-proof', 'failed', err);
     return NextResponse.json({ error: 'Your details were not saved. Please try again in a minute. Do not pay again.' }, { status: 500 });
   }
 }
