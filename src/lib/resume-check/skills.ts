@@ -44,7 +44,7 @@ export const countSkill = (text: string, names: string[]) => [true, false].reduc
 export const hasSkill = (text: string, names: string[]) => [true, false].some((exact) => re(names, exact)?.test(text));
 
 /** A longer name already covers the shorter one inside it, so the shorter one is not listed twice. */
-const COVERS: [string, string][] = [['Spring Boot', 'Spring'], ['SAP FICO', 'SAP'], ['On-Page SEO', 'SEO'], ['Zoho Books', 'Zoho CRM'], ['Inside Sales', 'Sales'], ['Field Sales', 'Sales'], ['B2B Sales', 'Sales'], ['HR Operations', 'Operations']];
+const COVERS: [string, string][] = [['Spring Boot', 'Spring'], ['SAP FICO', 'SAP'], ['On-Page SEO', 'SEO'], ['Zoho Books', 'Zoho CRM'], ['Inside Sales', 'Sales'], ['Field Sales', 'Sales'], ['B2B Sales', 'Sales'], ['HR Operations', 'Operations'], ['Bank Reconciliation', 'Reconciliation']];
 
 export function skillsIn(text: string): string[][] {
   const named = SKILLS.filter((s) => hasSkill(text, s));

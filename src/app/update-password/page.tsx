@@ -8,7 +8,7 @@ export default function UpdatePasswordPage() {
   return (
     <div className="portal-page">
       <div className="wrap">
-        <Suspense fallback={<div className="auth-wrap">Loading...</div>}>
+        <Suspense fallback={<div className="auth-wrap" style={{ minHeight: 640 }}>Loading...</div>}>
           <AuthForm mode="update" />
         </Suspense>
       </div>

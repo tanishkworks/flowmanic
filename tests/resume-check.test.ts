@@ -125,3 +125,11 @@ test('short lines under a job without bullet marks are counted one by one', () =
   const points = bulletPoints(rows, [{ kind: 'experience', title: 'Experience', from: 2, to: 8 }]);
   assert.deepEqual(points.map((p) => p.rows), [[4], [5], [6, 7]]);
 });
+
+test('a city under the name is found when a side column is read first', () => {
+  const rows = ['Skills', 'Java', 'SQL', 'Excel', 'HTML', 'CSS', 'React', 'Python'].map((text, i) => ({ text, page: 1, x: 36, y: 60 + i * 12, w: 40, size: i ? 11 : 14 }));
+  const right = ['Priya Nair', 'Pune | +91 98765 43210 | priya@example.com', 'Education', 'B.Com, Example College, 2025'].map((text, i) => ({ text, page: 1, x: 216, y: 60 + i * 20, w: 200, size: i ? 11 : 20 }));
+  const all = [...rows, ...right];
+  const { profile } = checkResume(r(all.map((x) => x.text).join('\n'), { rows: all }));
+  assert.deepEqual([profile.name, profile.city], ['Priya Nair', 'Pune']);
+});
