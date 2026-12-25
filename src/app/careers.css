@@ -81,7 +81,7 @@
 .careers .nav-links a { font: 500 17px/1 var(--sans); }
 .careers .nav-links a::after { height: 2px; background: var(--orange); bottom: -2px; transition-duration: 0.2s; }
 .careers .nav-cta { min-height: 42px; padding: 11px 18px; font-size: 16px; }
-.careers .wordmark { font: 700 25px/1 var(--display); letter-spacing: -0.045em; color: inherit; }
+.careers .wordmark { display: block; flex: none; color: inherit; }
 .careers .burger { border: 0; border-radius: 6px; }
 .careers .nav:not(.scrolled) .burger, .careers .nav.on-stage .burger { background: none; }
 .careers .menu ul, .careers .menu li a { border-color: var(--line); border-width: 1px; }

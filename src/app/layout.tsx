@@ -57,8 +57,8 @@ export const metadata: Metadata = isCareersMode()
         card: 'summary_large_image',
       },
       icons: {
-        icon: '/icon.svg',
-        apple: '/icon-careers.png',
+        icon: '/icon.svg?v=2',
+        apple: '/icon-careers.png?v=2',
       },
     }
   : {

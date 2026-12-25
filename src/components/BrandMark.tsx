@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { isCareersMode } from '@/config/siteMode';
+import LogoArt from './LogoArt';
 
 interface BrandMarkProps {
   className?: string;
@@ -7,7 +8,7 @@ interface BrandMarkProps {
 }
 
 export default function BrandMark({ className = '', style }: BrandMarkProps) {
-  if (isCareersMode()) return <span className={`wordmark ${className}`} style={style}>Flowmanic</span>;
+  if (isCareersMode()) return <LogoArt height={28} className={`wordmark ${className}`} style={style} />;
   return (
     <Image
       src="/flowmanic-logo.png"
