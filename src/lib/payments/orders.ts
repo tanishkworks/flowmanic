@@ -92,7 +92,7 @@ export async function submitReference(admin: SupabaseClient, ask: { userId: stri
   const changed = must<Extract<SubmitResult, { ok: true }>['order']>(
     await admin
       .from('orders')
-      .update({ payment_reference: ask.reference, status: 'pending_verification', intake_data: { ...mine?.intake_data, reference_tries: String(tries + 1) }, ...(ask.proofPath ? { payment_proof_path: ask.proofPath } : {}) })
+      .update({ payment_reference: ask.reference, status: 'pending_verification', intake_data: { ...mine?.intake_data, reference_tries: String(tries + 1), reference_sent_at: new Date().toISOString() }, ...(ask.proofPath ? { payment_proof_path: ask.proofPath } : {}) })
       .eq('id', ask.orderId)
       .eq('user_id', ask.userId)
       .in('status', ['created', 'failed'])

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { applicationsOpen, brand, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -125,7 +126,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           upsert: false,
         });
         if (upErr) {
-          setError(`Resume upload failed: ${upErr.message}`);
+          setError(uploadProblem(upErr.message));
           return;
         }
       }
@@ -258,7 +259,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           upsert: false,
         });
         if (upErr) {
-          setError(`Screenshot upload failed: ${upErr.message}`);
+          setError(`${uploadProblem(upErr.message)} The screenshot is optional: take it out and send only the reference.`);
           return;
         }
       }
