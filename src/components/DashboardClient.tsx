@@ -10,7 +10,8 @@ import Setup from '@/components/portal/Setup';
 import { fmtDate, type PortalApplication, type PortalData } from '@/components/portal/shared';
 import Today from '@/components/portal/Today';
 import { usePortalTools } from '@/components/portal/tools';
-import { formatInr, isPlanOpen, planMap } from '@/config/brand';
+import { brand, formatInr, isPlanOpen, planMap } from '@/config/brand';
+import { needsResume } from '@/lib/admin/rewrites';
 import { createClient } from '@/lib/supabase/client';
 import type {
   FulfillmentRow,
@@ -138,15 +139,23 @@ export default function DashboardClient({
   const [saveMsg, setSaveMsg] = useState('');
   const [saveErr, setSaveErr] = useState('');
 
-  const primaryFulfillment = fulfillments[0] || null;
+  const primaryFulfillment = fulfillments.find((f) => orders.find((o) => o.id === f.order_id)?.status !== 'refunded') || null;
   const price = (slug: keyof typeof planMap) => formatInr(planMap[slug].priceInr);
   const applyOpen = isPlanOpen(planMap.auto_apply_400);
   const autoApplyFulfillment =
     fulfillments.find((f) => f.applications_target > 0) || null;
 
+  const checking = orders.filter((o) => o.status === 'pending_verification');
+  /** A UPI payment we could not find. The customer can correct its reference. */
+  const canCorrect = (o: OrderRow) => o.status === 'failed' && o.payment_provider === 'upi_verified';
+  const notFound = orders.filter(canCorrect);
+  const orderOf = (f: FulfillmentRow) => orders.find((o) => o.id === f.order_id);
+  const isRefunded = (f: FulfillmentRow) => orderOf(f)?.status === 'refunded';
+  const orderStatus = (o: OrderRow) => (o.status === 'pending_verification' ? 'Checking your payment' : canCorrect(o) ? 'Payment not found' : words(o.status));
+
   const hasRemake =
-    orders.some((o) => o.status === 'paid' && (o.plan_slug === 'resume_remake' || o.plan_slug === 'interview_bundle')) ||
-    fulfillments.some((f) => f.service_type === 'resume_remake' || f.service_type === 'interview_bundle');
+    orders.some((o) => (o.status === 'paid' || o.status === 'pending_verification') && (o.plan_slug === 'resume_remake' || o.plan_slug === 'interview_bundle')) ||
+    fulfillments.some((f) => !isRefunded(f) && (f.service_type === 'resume_remake' || f.service_type === 'interview_bundle'));
   const hasAutoApply =
     orders.some((o) => o.status === 'paid' && (o.plan_slug === 'auto_apply_400' || o.plan_slug === 'interview_bundle')) ||
     fulfillments.some((f) => f.service_type === 'auto_apply_400' || f.service_type === 'interview_bundle');
@@ -227,8 +236,22 @@ export default function DashboardClient({
       }
 
       setProfile(data as ProfileRow);
+      if (newResume) {
+        // The team works from the order, so a new file has to be put there too
+        const res = await fetch('/api/orders/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ resume_path: resumePath }),
+        }).catch(() => null);
+        if (!res?.ok) {
+          const told = await res?.json().catch(() => null);
+          setSaveErr(told?.error || 'Your resume was saved, but it did not reach your order. Check your internet and save again.');
+          return;
+        }
+      }
       setNewResume(null);
       setSaveMsg('Your details are saved.');
+      router.refresh();
     } finally {
       setSaving(false);
     }
@@ -308,6 +331,33 @@ export default function DashboardClient({
           ))}
         </p>
       ) : null}
+
+      {checking.map((o) => (
+        <div key={o.id} className="notice-box is-blue" role="status">
+          <strong>We are checking your payment.</strong> Order {o.id.slice(0, 8)}, {formatInr(o.amount_inr)}
+          {o.payment_reference ? `, reference ${o.payment_reference}` : ''}. A person does this within {brand.paymentCheckHours} hours and we email you. Please do not pay
+          again.
+        </div>
+      ))}
+      {notFound.map((o) => (
+        <div key={o.id} className="notice-box is-err">
+          We could not find your payment for order {o.id.slice(0, 8)}
+          {o.payment_reference ? `, reference ${o.payment_reference}` : ''}. If you paid, do not pay again.{' '}
+          <Link href={`/checkout/${o.plan_slug}?order=${o.id}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+            Send the right reference
+          </Link>
+        </div>
+      ))}
+      {fulfillments
+        .filter((f) => needsResume(f, orderOf(f)))
+        .map((f) => (
+          <div key={f.id} className="notice-box is-blue">
+            We need your current resume to start your rewrite.{' '}
+            <button type="button" className="pt-link" onClick={() => go(portal ? 'setup' : 'profile')}>
+              Upload it now
+            </button>
+          </div>
+        ))}
 
       {/* Unpaid orders: let people come back and finish paying */}
       {orders
@@ -401,17 +451,19 @@ export default function DashboardClient({
         <div>
           {fulfillments.length === 0 ? (
             <div className="panel-box">
-              <h3>Nothing here yet</h3>
+              <h3>{checking.length ? 'Your files will appear here' : 'Nothing here yet'}</h3>
               <p style={{ color: 'var(--body)', marginBottom: 20 }}>
-                See the text hiring software finds in your resume. It is free and takes a few seconds. When you order something, your files appear here.
+                {checking.length ? `Work starts when your payment is confirmed. The rewrite is ready within ${brand.remakeTurnaroundHours} hours after that, once we have your resume.` : 'See the text hiring software finds in your resume. It is free and takes a few seconds. When you order something, your files appear here.'}
               </p>
               <div className="btn-row">
                 <Link className="btn btn-black" href="/resume-check">
                   Check my resume
                 </Link>
-                <Link className="btn btn-ghost" href="/checkout/resume_remake">
-                  Get it rewritten, {price('resume_remake')}
-                </Link>
+                {!hasRemake && !notFound.length ? (
+                  <Link className="btn btn-ghost" href="/checkout/resume_remake">
+                    Get it rewritten, {price('resume_remake')}
+                  </Link>
+                ) : null}
               </div>
             </div>
           ) : (
@@ -419,7 +471,7 @@ export default function DashboardClient({
               <div key={f.id} className="panel-box">
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
                   <h3 style={{ margin: 0 }}>{planMap[f.service_type].name}</h3>
-                  <span className={`status-pill ${statusTone(f.status)}`}>{words(f.status)}</span>
+                  <span className={`status-pill ${isRefunded(f) ? '' : statusTone(f.status)}`}>{isRefunded(f) ? 'Refunded' : words(f.status)}</span>
                 </div>
 
                 {f.audit_notes?.summary ? (
@@ -466,7 +518,7 @@ export default function DashboardClient({
                   ) : null}
                   {!f.audit_pdf_path && !f.delivered_resume_path && !f.delivered_docx_path ? (
                     <span style={{ fontSize: 17, color: 'var(--muted)' }}>
-                      {f.service_type === 'auto_apply_400' ? 'This plan has no files. The resume we send is in Setup.' : 'Your files will appear here when they are ready.'}
+                      {isRefunded(f) ? 'We refunded this order, so no files are coming.' : f.service_type === 'auto_apply_400' ? 'This plan has no files. The resume we send is in Setup.' : 'Your files will appear here when they are ready.'}
                     </span>
                   ) : null}
                 </div>
@@ -598,14 +650,14 @@ export default function DashboardClient({
                       <td data-label="Reference">{o.payment_reference || o.provider_payment_id || 'None'}</td>
                       <td data-label="Status">
                         <span className={`status-pill ${statusTone(o.status)}`}>
-                          {words(o.status)}
+                          {orderStatus(o)}
                         </span>
-                        {o.status === 'created' ? (
+                        {o.status === 'created' || canCorrect(o) ? (
                           <Link
                             href={`/checkout/${o.plan_slug}?order=${o.id}`}
                             style={{ marginLeft: 10, fontWeight: 700, textDecoration: 'underline' }}
                           >
-                            Pay now
+                            {o.status === 'created' ? 'Pay now' : 'Send the right reference'}
                           </Link>
                         ) : null}
                       </td>
@@ -618,7 +670,7 @@ export default function DashboardClient({
           )}
 
           <div className="btn-row">
-            {!hasRemake ? (
+            {!hasRemake && !notFound.length ? (
               <Link className="btn btn-black" href="/checkout/resume_remake">
                 Get my resume rewritten, {price('resume_remake')}
               </Link>

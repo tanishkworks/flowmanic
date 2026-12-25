@@ -36,6 +36,49 @@ export const paidEmail = (orderId: string, planName: string, amount: string, has
     ],
   ] as const;
 
+export const receivedEmail = (orderId: string, planName: string, amount: string, reference: string) =>
+  [
+    `We are checking your payment: ${planName}, ${amount}`,
+    [
+      `You sent us the payment reference ${reference} for order ${orderId.slice(0, 8)}, ${planName}, ${amount}.`,
+      '',
+      `A person matches it with our bank account within ${brand.paymentCheckHours} hours. We email you when that is done. Please do not pay again.`,
+      '',
+      `You can see the order in your dashboard: ${dashboard}?tab=orders`,
+    ],
+  ] as const;
+
+export interface ClosedOrder {
+  id: string;
+  slug: string;
+  plan: string;
+  amount: string;
+  reference: string | null;
+}
+
+export const rejectedEmail = (o: ClosedOrder) =>
+  [
+    'We could not find your payment',
+    [
+      `We looked for your payment of ${o.amount} for order ${o.id.slice(0, 8)}, ${o.plan}${o.reference ? `, with the reference ${o.reference}` : ''}, and did not find it in our bank account.`,
+      '',
+      'If you paid, please do not pay again. One wrong digit is enough for us to miss it. Copy the 12-digit reference (UTR) from the payment in your UPI app and send it here:',
+      `${brand.url.replace(/\/$/, '')}/checkout/${o.slug}?order=${o.id}`,
+      '',
+      'If the money left your account and you cannot fix it there, reply with a screenshot of the payment.',
+    ],
+  ] as const;
+
+export const refundedEmail = (o: ClosedOrder) =>
+  [
+    `We sent back your ${o.amount}`,
+    [
+      `We refunded ${o.amount} for order ${o.id.slice(0, 8)}, ${o.plan}. The order is closed.`,
+      '',
+      'It goes to the account you paid from. Your bank decides how many working days it takes to show up.',
+    ],
+  ] as const;
+
 export const readyEmail = () =>
   [
     'Your new resume is ready',

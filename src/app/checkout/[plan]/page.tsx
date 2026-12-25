@@ -4,6 +4,7 @@ import CheckoutClient from '@/components/CheckoutClient';
 import { brand, planMap, type PlanSlug } from '@/config/brand';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY, RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 async function loadUnpaidOrder(
   orderId: string,
   planSlug: PlanSlug,
-): Promise<{ orderId: string; checkout: CreateCheckoutSessionResult } | null> {
+): Promise<{ orderId: string; checkout: CreateCheckoutSessionResult; rejected?: string } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
   const supabase = await createServerSupabase();
   if (!supabase) return null;
@@ -32,7 +33,9 @@ async function loadUnpaidOrder(
   const { data } = await supabase.from('orders').select('*').eq('id', orderId).eq('user_id', user.id).maybeSingle();
   const order = data as OrderRow | null;
   if (!order) return null;
-  if (order.status !== 'created') redirect('/dashboard');
+  // A rejected UPI payment can be corrected on the same order
+  const rejected = order.status === 'failed' && order.payment_provider === 'upi_verified' ? order.payment_reference || 'none' : undefined;
+  if (order.status !== 'created' && !rejected) redirect('/dashboard?tab=orders');
   if (order.plan_slug !== planSlug) return null;
 
   const { data: planRow } = await supabase.from('plans').select('checkout_url').eq('slug', planSlug).maybeSingle();
@@ -64,7 +67,7 @@ async function loadUnpaidOrder(
       test,
     });
 
-  if (adapter.mode !== 'razorpay') return { orderId: order.id, checkout: await session() };
+  if (adapter.mode !== 'razorpay') return { orderId: order.id, checkout: await session(), rejected };
 
   // Reuse the stored Razorpay order. A second one could be paid twice.
   if (order.payment_provider === provider && order.provider_order_id) {
@@ -109,6 +112,7 @@ export default async function CheckoutPage({
   const { data: planRow } = supabase
     ? await supabase.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle()
     : { data: null };
+  const full = await rewritesFull(createAdminSupabase(), plan.slug);
   // Without the server key an order cannot be saved, so the page stays closed
   const { data: auth } = supabase ? await supabase.auth.getUser() : { data: null };
   const paymentsOpen = checkoutFor(auth?.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
@@ -127,6 +131,7 @@ export default async function CheckoutPage({
           remainingSlots={slots.remaining}
           slotCap={slots.cap}
           paymentsOpen={paymentsOpen}
+          full={full}
           resume={resume}
         />
       </div>

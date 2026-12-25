@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { applicationsOpen, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
+import { applicationsOpen, brand, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -37,11 +37,13 @@ interface CheckoutClientProps {
   remainingSlots: number;
   slotCap: number;
   paymentsOpen: boolean;
+  /** No more rewrites can be promised in time right now. */
+  full: boolean;
   /** An order the customer already placed and has come back to pay. */
-  resume?: { orderId: string; checkout: CreateCheckoutSessionResult } | null;
+  resume?: { orderId: string; checkout: CreateCheckoutSessionResult; /** The reference we could not find. */ rejected?: string } | null;
 }
 
-export default function CheckoutClient({ plan, remainingSlots, slotCap, paymentsOpen, resume }: CheckoutClientProps) {
+export default function CheckoutClient({ plan, remainingSlots, slotCap, paymentsOpen, full, resume }: CheckoutClientProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -68,7 +70,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
   const configured = isSupabaseConfigured();
   const soldOut = plan.applicationsTarget > 0 && remainingSlots <= 0;
   const openingSoon = !isPlanOpen(plan);
-  const closed = !configured || !paymentsOpen || soldOut || openingSoon;
+  const closed = !configured || !paymentsOpen || soldOut || openingSoon || full;
 
   useEffect(() => {
     const supabase = createClient();
@@ -270,12 +272,14 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           payment_proof_path: proofPath,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Failed to submit payment proof.');
+        setError(data.error || 'Your payment details were not saved. Please press the button again. Do not pay again.');
         return;
       }
       setCompleted(true);
+    } catch {
+      setError('Your payment details did not reach us. Check your internet and press the button again. Your reference is still here. Do not pay again.');
     } finally {
       setProofLoading(false);
     }
@@ -298,10 +302,10 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
               ? 'is confirmed. Open your dashboard to see what happens next.'
               : payStatus === 'confirming'
                 ? 'will update by itself when the bank confirms, usually within a few minutes. Please do not pay again.'
-                : 'is waiting for a person to check your payment. We start work after that, and you can follow it in your dashboard. Please do not pay again.'}
+                : `is waiting for a person to check your payment, within ${brand.paymentCheckHours} hours. We email you when it is confirmed, and your ${brand.remakeTurnaroundHours} hours start then. Please do not pay again.`}
           </p>
           <div className="btn-row">
-            <Link className="btn btn-black" href="/dashboard">
+            <Link className="btn btn-black" href="/dashboard?tab=orders">
               Open my dashboard
             </Link>
           </div>
@@ -325,10 +329,31 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
     );
   }
 
+  const upi = checkoutInfo?.upi;
+  const howToPay = upi ? (
+    <>
+      <div className="upi-id-row">
+        <span>UPI ID: {upi.upiId}</span>
+        <span>{formatInr(upi.amountInr)}</span>
+      </div>
+      <div className="upi-pay">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={upi.qr} alt="QR code to pay with any UPI app" width={190} height={190} />
+        <div>
+          <p>Scan this with any UPI app. The amount is already filled in. Your app may show the account holder’s name instead of Flowmanic.</p>
+          <p>Paying on this phone?</p>
+          <a className="btn btn-black" href={upi.deepLink}>
+            Open my UPI app
+          </a>
+        </div>
+      </div>
+    </>
+  ) : null;
+
   return (
     <div className="checkout-grid">
       <div className="panel-box">
-        <h3>{checkoutInfo ? 'Pay for your order' : closed ? 'Not open yet' : 'Your details'}</h3>
+        <h3>{checkoutInfo ? 'Pay for your order' : full && !openingSoon ? 'Full right now' : closed ? 'Not open yet' : 'Your details'}</h3>
 
         {!checkoutInfo && closed ? (
           <div className="notice-box is-blue">
@@ -343,6 +368,8 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
               </>
             ) : soldOut && configured && paymentsOpen
               ? 'All application slots for this week are taken. New slots open as the week moves on.'
+              : full && configured && paymentsOpen
+                ? 'We are full right now. We take a few resumes at a time so that each one arrives when we said. Please come back in a day or two. The free check is open.'
               : 'Checkout is not open yet. Please check back soon.'}
           </div>
         ) : null}
@@ -466,7 +493,12 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           </form>
         ) : (
           <div className="upi-box">
-            {checkoutInfo.message ? (
+            {resume?.rejected ? (
+              <div className="notice-box is-err">
+                We could not find your payment{resume.rejected === 'none' ? '' : ` with the reference ${resume.rejected}`}. If you paid, do not pay again. Copy the
+                12-digit reference from the payment in your UPI app and send it below.
+              </div>
+            ) : checkoutInfo.message ? (
               <p style={{ fontSize: 16, color: 'var(--text)' }}>{checkoutInfo.message}</p>
             ) : null}
             {checkoutInfo.redirectUrl ? (
@@ -475,25 +507,14 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
               </a>
             ) : null}
 
-            {checkoutInfo.upi ? (
-              <>
-                <div className="upi-id-row">
-                  <span>UPI ID: {checkoutInfo.upi.upiId}</span>
-                  <span>{formatInr(checkoutInfo.upi.amountInr)}</span>
-                </div>
-                <div className="upi-pay">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={checkoutInfo.upi.qr} alt="QR code to pay with any UPI app" width={190} height={190} />
-                  <div>
-                    <p>Scan this with any UPI app. The amount is already filled in. Your app may show the account holder’s name instead of Flowmanic.</p>
-                    <p>Paying on this phone?</p>
-                    <a className="btn btn-black" href={checkoutInfo.upi.deepLink}>
-                      Open my UPI app
-                    </a>
-                  </div>
-                </div>
-              </>
-            ) : null}
+            {howToPay && resume?.rejected ? (
+              <details>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, padding: '10px 0' }}>I have not paid yet</summary>
+                {howToPay}
+              </details>
+            ) : (
+              howToPay
+            )}
 
             {checkoutInfo.razorpay ? (
               <div>

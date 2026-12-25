@@ -46,6 +46,8 @@ export interface IntakeData {
   naukri_profile_url?: string;
   notes?: string;
   resume_path?: string | null;
+  /** Set by the server when the resume came after the order. */
+  resume_received_at?: string;
 }
 
 export interface OrderRow {

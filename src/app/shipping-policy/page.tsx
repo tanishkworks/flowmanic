@@ -15,7 +15,7 @@ export default function DeliveryPage() {
           Delivery
         </h1>
         <div className="prose-block">
-          <p>Last updated: 24 December 2026.</p>
+          <p>Last updated: 25 December 2026.</p>
           <p>
             Everything we sell is delivered online, in your dashboard. Nothing is shipped to an address and there is no
             delivery charge.
@@ -24,7 +24,8 @@ export default function DeliveryPage() {
           <h2>How long it takes</h2>
           <ul>
             <li>Free resume check: at once, in your browser.</li>
-            <li>Resume rewrite: within {brand.remakeTurnaroundHours} hours of receiving your details.</li>
+            <li>Resume rewrite: within {brand.remakeTurnaroundHours} hours, counted from when your payment is confirmed and we have your resume.</li>
+            <li>UPI payments are checked by a person, within {brand.paymentCheckHours} hours. We email you when yours is confirmed.</li>
           </ul>
 
           <h2>If something is late</h2>
