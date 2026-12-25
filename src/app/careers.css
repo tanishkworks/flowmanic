@@ -317,5 +317,5 @@ html:has(body.careers) { --blue: #111111; --blue-deep: #000000; }
 .careers .upi-pay p { margin: 0 0 8px; max-width: 34ch; }
 
 .careers .auth-google { margin: 24px 0 20px; }
-.careers .auth-google .btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+.careers .auth-google > div { min-height: 44px; display: flex; justify-content: center; }
 .careers .auth-google p { margin: 18px 0 0; text-align: center; font-size: 16px; }

@@ -26,6 +26,8 @@ export const accountsOpen = Boolean(ordersOpen && supabaseUrl && supabasePublicK
 
 /** Shows "Continue with Google". Turn it on once Google sign-in is set up in Supabase and has been tried on the live site. */
 export const googleSignIn = false;
+/** Public by design: Google shows it to every visitor. Its secret is not used and must never be here. */
+export const googleClientId = '574308869594-nen6ou88ve0puos4l6tt3v7fav2u6m9e.apps.googleusercontent.com';
 
 export function isCareersMode(): boolean {
   return SITE_MODE === 'careers';
