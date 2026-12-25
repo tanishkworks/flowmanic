@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { googleSignIn } from '@/config/siteMode';
 import { brand } from '@/config/brand';
 
 export const metadata: Metadata = {
@@ -27,9 +26,7 @@ export default function PrivacyPage() {
           <h2>1. What we store</h2>
           <ul style={list}>
             <li>Your account: name, email address, WhatsApp number and login details.</li>
-            {googleSignIn ? (
-              <li>If you use Continue with Google: your name, email address and profile picture from Google. We cannot see your Google password, Gmail or files.</li>
-            ) : null}
+            <li>If you use Continue with Google: your name, email address and profile picture from Google. We cannot see your Google password, Gmail or files.</li>
             <li>Your resume files, the text read from them, and the versions we write for you.</li>
             <li>
               What you tell us about the job you want: role, cities, experience, and other answers such as notice period, pay or profile links, if
