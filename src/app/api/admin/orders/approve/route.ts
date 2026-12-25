@@ -30,7 +30,7 @@ export const POST = ownerRoute(async ({ admin, body }) => {
   if (!allowed) throw new OwnerError('This order is not waiting for a payment check. Refresh the page to see what changed.', 409);
   // Two waiting orders may carry the same reference. The first one approved keeps it.
   if (byHand && order.status !== 'paid' && (await referenceTaken(admin, order.payment_reference, id, ['paid', 'refunded']))) {
-    throw new OwnerError('Another order was already paid with this reference, so this one was not approved. Reject it, or enter the right reference if there was a second payment.', 409);
+    throw new OwnerError('Another order was already paid with this reference, so this one was not approved. Reject it, and the customer can send the right reference on the same order.', 409);
   }
 
   const res = await markOrderPaidAndCreateFulfillment({ orderId: id }, { admin });
