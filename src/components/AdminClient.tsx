@@ -5,6 +5,7 @@ import Campaigns from '@/components/portal/Campaigns';
 import Reads from '@/components/portal/Reads';
 import { brand, formatInr, planMap, whatsappUrl } from '@/config/brand';
 import type { AdminCampaign, SystemCheck } from '@/lib/apply/campaign';
+import { incomeInr, isTrialOrder } from '@/lib/payments/income';
 import { createClient } from '@/lib/supabase/client';
 import type { FulfillmentRow, FulfillmentStatus, JobPlatform, OrderRow, OrderStatus, ProfileRow } from '@/lib/supabase/types';
 
@@ -46,9 +47,7 @@ export default function AdminClient({
 
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
   const pendingOrders = orders.filter((o) => o.status === 'pending_verification');
-  const paidRevenue = orders
-    .filter((o) => o.status === 'paid')
-    .reduce((sum, o) => sum + (o.amount_inr || 0), 0);
+  const paidRevenue = incomeInr(orders);
 
   const selected = fulfillments.find((f) => f.id === selectedId) || null;
 
@@ -612,7 +611,7 @@ export default function AdminClient({
                       <td data-label="Amount">{formatInr(o.amount_inr)}</td>
                       <td data-label="Paid by">{o.payment_provider}</td>
                       <td data-label="Status"><span className={`status-pill ${PAY[o.status].tone}`}>{PAY[o.status].text}</span>
-                        {o.status === 'paid' ? (
+                        {isTrialOrder(o) ? <span style={{ marginLeft: 12 }}>Test, not counted</span> : o.status === 'paid' ? (
                           <button
                             type="button"
                             className="pt-link"
