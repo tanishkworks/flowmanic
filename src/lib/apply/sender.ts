@@ -74,7 +74,7 @@ export interface SendTickOptions {
   db?: SupabaseClient;
   fetch?: Fetch;
   random?: () => number;
-  alert?: typeof alertTeam;
+  alert?: (subject: string, lines: string[]) => Promise<unknown>;
   onlyCampaigns?: string[];
 }
 
@@ -84,7 +84,7 @@ interface Tick {
   started: number;
   fetch: Fetch;
   random: () => number;
-  alert: typeof alertTeam;
+  alert: (subject: string, lines: string[]) => Promise<unknown>;
   result: SendTickResult;
   /** Problems in our own settings, reported to the team once per run. */
   setupProblems: Set<string>;

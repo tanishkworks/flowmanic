@@ -10,6 +10,7 @@ import Setup from '@/components/portal/Setup';
 import { fmtDate, type PortalApplication, type PortalData } from '@/components/portal/shared';
 import Today from '@/components/portal/Today';
 import { usePortalTools } from '@/components/portal/tools';
+import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { brand, formatInr, isPlanOpen, planMap } from '@/config/brand';
 import { needsResume } from '@/lib/admin/rewrites';
 import { createClient } from '@/lib/supabase/client';
@@ -200,7 +201,7 @@ export default function DashboardClient({
           upsert: false,
         });
         if (upErr) {
-          setSaveErr(`Resume upload failed: ${upErr.message}`);
+          setSaveErr(uploadProblem(upErr.message));
           return;
         }
       }

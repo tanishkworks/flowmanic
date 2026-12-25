@@ -15,6 +15,7 @@ export function fakeSupabase(tables: Record<string, Row[]>, unique: Record<strin
     let action = 'select';
     let values: Row[] = [];
     let ignoreDuplicates = false;
+    let page = [0, Infinity];
 
     const run = (): { data: Row[] | null; error: { message: string; code?: string } | null } => {
       if (fail.next === `${table}.${action}`) {
@@ -37,7 +38,7 @@ export function fakeSupabase(tables: Record<string, Row[]>, unique: Record<strin
       }
       const hit = rows.filter((r) => tests.every((t) => t(r)));
       if (action === 'update') for (const r of hit) Object.assign(r, values[0]);
-      return { data: hit.map((r) => ({ ...r })), error: null };
+      return { data: hit.slice(page[0], page[1] + 1).map((r) => ({ ...r })), error: null };
     };
 
     const q: any = {
@@ -53,6 +54,8 @@ export function fakeSupabase(tables: Record<string, Row[]>, unique: Record<strin
       not: (c: string, op: string, v: string | null) => (
         tests.push((r) => (op === 'is' ? (r[c] ?? null) !== v : !String(r[c] ?? '').startsWith(String(v).replace(/%$/, '')))), q
       ),
+      order: () => q,
+      range: (a: number, b: number) => ((page = [a, b]), q),
       is: (c: string, v: null) => (tests.push((r) => (r[c] ?? null) === v), q),
       maybeSingle: async () => {
         const res = run();
