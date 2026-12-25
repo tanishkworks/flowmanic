@@ -77,13 +77,18 @@ function impliedPoints(rows: Row[], sections: Section[]): Point[] {
   const odd = oddHeadings(rows).map((from) => ({ from, to: Math.min(rows.length, ...[...oddHeadings(rows), ...sections.map((x) => x.from)].filter((x) => x > from)) }));
   for (const s of [...sections.filter((x) => x.kind === 'experience' || x.kind === 'projects'), ...odd]) {
     const own = rows.slice(s.from + 1, s.to);
-    const edge = Math.max(0, ...own.map((x) => (x.x ?? 0) + (x.w ?? 0)));
+    // How far lines run in this column, on the whole resume. One section can hold only short lines.
+    const starts = Math.min(...own.map((x) => x.x ?? 0));
+    const ends = Math.max(0, ...own.map((x) => (x.x ?? 0) + (x.w ?? 0)));
+    const edge = Math.max(ends, ...rows.filter((x) => (x.x ?? 0) >= starts - 4 && (x.x ?? 0) < ends).map((x) => (x.x ?? 0) + (x.w ?? 0)));
+    /** Width of the first word and the space before it. */
+    const word = (x: Row) => ((x.w ?? 0) / Math.max(1, x.text.length)) * (x.text.split(/\s/)[0].length + 1);
     let open: Point | null = null;
     own.forEach((row, k) => {
       const i = s.from + 1 + k;
       const prev = own[k - 1];
-      // The line before ran to the right edge, or this one starts small: it is the same sentence
-      if (open && prev && row.x !== undefined && prev.x === row.x && (/^\p{Ll}/u.test(row.text) || prev.x! + (prev.w ?? 0) > edge * 0.9)) {
+      // This line starts small, or its first word had no room on the line before: it is the same sentence. “Prepared ...” starts a new one
+      if (open && prev && row.x !== undefined && prev.x === row.x && (/^\p{Ll}/u.test(row.text) || (!/^\p{Lu}\p{Ll}+ed\s/u.test(row.text) && prev.x! + (prev.w ?? 0) + word(row) > edge))) {
         open.text += ` ${row.text}`;
         open.rows.push(i);
         return;

@@ -111,16 +111,18 @@ export default async function CheckoutPage({
   }
 
   const plan = planMap[slug as PlanSlug];
-  const slots = await getRemainingWeeklySlots();
-  const resume = typeof orderParam === 'string' ? await loadUnpaidOrder(orderParam, plan.slug) : null;
   const supabase = await createServerSupabase();
-  const { data: planRow } = supabase
-    ? await supabase.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle()
-    : { data: null };
-  const full = await rewritesFull(createAdminSupabase(), plan.slug);
+  // None of these needs another's answer, so the customer waits only for the slowest one
+  const [slots, resume, row, full, auth] = await Promise.all([
+    getRemainingWeeklySlots(),
+    typeof orderParam === 'string' ? loadUnpaidOrder(orderParam, plan.slug) : null,
+    supabase?.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle(),
+    rewritesFull(createAdminSupabase(), plan.slug),
+    supabase?.auth.getUser(),
+  ]);
+  const planRow = row?.data;
   // Without the server key an order cannot be saved, so the page stays closed
-  const { data: auth } = supabase ? await supabase.auth.getUser() : { data: null };
-  const paymentsOpen = checkoutFor(auth?.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
+  const paymentsOpen = checkoutFor(auth?.data.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
 
   return (
     <div className="portal-page">

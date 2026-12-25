@@ -23,7 +23,7 @@ interface CreateOrderBody {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json().catch(() => ({}))) as CreateOrderBody;
+    const body = ((await req.json().catch(() => null)) ?? {}) as CreateOrderBody;
     const planSlug = String(body.plan_slug || '') as PlanSlug;
 
     if (!planSlug || planSlug === 'free_audit' || !Object.hasOwn(planMap, planSlug)) {
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
 
     // Optional DB-backed coupon validation
     let appliedCoupon: string | null = null;
-    const rawCoupon = (body.coupon_code || '').trim().toUpperCase();
+    const rawCoupon = (typeof body.coupon_code === 'string' ? body.coupon_code : '').trim().toUpperCase();
     if (rawCoupon) {
       const { data: coupon } = await admin
         .from('coupons')
@@ -178,7 +178,7 @@ export async function POST(req: Request) {
       .single();
 
     if (orderErr || !order) {
-      return NextResponse.json({ error: orderErr?.message || 'Failed to create order.' }, { status: 500 });
+      throw new Error(orderErr?.message || 'no order came back');
     }
 
     const returnUrl = `${brand.url.replace(/\/$/, '')}/dashboard?order=${order.id}`;
@@ -202,7 +202,7 @@ export async function POST(req: Request) {
     if (session.mode === 'razorpay' && session.providerOrderId) {
       // The payment is checked against this stored id later, so without it nobody may pay
       if (!(await saveProviderOrder(admin, order.id, session.providerOrderId, session.provider))) {
-        throw new Error('We could not start the payment. No money was taken. Please try again in a minute.');
+        throw new Error('the payment id was not saved');
       }
     } else if (session.providerOrderId) {
       await admin.from('orders').update({ provider_order_id: session.providerOrderId }).eq('id', order.id);
@@ -213,7 +213,8 @@ export async function POST(req: Request) {
       checkout: session,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error creating order.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    // The reason can name tables and settings, so it goes to our log and not to the browser
+    console.error('[orders] not created:', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'We could not start the payment. No money was taken. Please try again in a minute.' }, { status: 500 });
   }
 }

@@ -22,8 +22,8 @@ export function cleanReference(raw: unknown): string | null {
 }
 
 /** One bank transfer pays for one order, so a reference that another order holds cannot be used again. */
-export async function referenceTaken(admin: SupabaseClient, reference: string, orderId: string): Promise<boolean> {
-  return must(await admin.from('orders').select('id').eq('payment_reference', reference).neq('id', orderId).in('status', HOLDS_REFERENCE)).length > 0;
+export async function referenceTaken(admin: SupabaseClient, reference: string, orderId: string, holds = HOLDS_REFERENCE): Promise<boolean> {
+  return must(await admin.from('orders').select('id').eq('payment_reference', reference).neq('id', orderId).in('status', holds)).length > 0;
 }
 
 /**

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import JSZip from 'jszip';
 import { checkResume, matchJob, openResume, type ResumeText } from '../src/lib/resume-check';
-import { hasFigure } from '../src/lib/resume-check/checks';
+import { bulletPoints, hasFigure } from '../src/lib/resume-check/checks';
 import { columnLines, splitRowShare } from '../src/lib/resume-check/layout';
 import { headingKind } from '../src/lib/resume-check/profile';
 import { readWordXml } from '../src/lib/resume-check/read';
@@ -112,4 +112,16 @@ test('the sample PDF shows its known problems', async () => {
   for (const id of ['columns', 'weak', 'spaced', 'spelling', 'private', 'odd-headings', 'filler']) assert.ok(rep.findings.some((f) => f.id === id && f.level !== 'ok'), id);
   assert.equal(rep.profile.name, 'Sample Kulkarni');
   assert.ok(rep.score > 40 && rep.score < 70);
+});
+
+test('short lines under a job without bullet marks are counted one by one', () => {
+  const row = (text: string, x: number, y: number) => ({ text, page: 1, x, y, w: text.length * 5, size: 11 });
+  const rows = [
+    row('Asha Rao', 36, 50), row('Pune | asha@example.com | +91 98765 43210 | linkedin.com/in/asharao', 36, 70),
+    row('Experience', 36, 100), row('Accounts Intern, Zed Mart   Jun 2024 - Aug 2024', 36, 120),
+    row('Entered 1,200 vouchers in Tally Prime with few errors', 66, 140), row('Prepared GST returns for 14 clients every month', 66, 152),
+    row('Matched bank statements for 6 firms and wrote to', 66, 164), row('each of them about what was missing', 66, 176),
+  ];
+  const points = bulletPoints(rows, [{ kind: 'experience', title: 'Experience', from: 2, to: 8 }]);
+  assert.deepEqual(points.map((p) => p.rows), [[4], [5], [6, 7]]);
 });

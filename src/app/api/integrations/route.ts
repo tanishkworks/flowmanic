@@ -1,9 +1,12 @@
-import { cachedJson } from '@/lib/http';
+import { isCareersMode } from '@/config/siteMode';
+import { cachedJson, jsonError } from '@/lib/http';
 import { toInt } from '@/lib/pagination';
 import { getIntegrations } from '@/lib/repo';
 
 /** GET /api/integrations?q=slack&category=Communication&page=1&pageSize=12 */
 export async function GET(req: Request) {
+  // Only the agency site has these
+  if (isCareersMode()) return jsonError(404, 'Not found.');
   const sp = new URL(req.url).searchParams;
   const data = await getIntegrations({
     q: sp.get('q') ?? '',

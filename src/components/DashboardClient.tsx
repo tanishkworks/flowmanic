@@ -597,7 +597,7 @@ export default function DashboardClient({
                 <input
                   id="pf-resume"
                   type="file"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,.docx"
                   onChange={(e) => setNewResume(e.target.files?.[0] || null)}
                 />
                 {profile.current_resume_path ? (
