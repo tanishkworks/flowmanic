@@ -1,5 +1,6 @@
 'use client';
 
+import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { FulfillmentRow } from '@/lib/supabase/types';
@@ -199,7 +200,7 @@ function ResumeStep({ data, userId, files, tools, onDone }: { data: PortalData; 
           upsert: false,
           contentType: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         });
-        if (upErr) return { error: 'The upload did not finish. Please try again.' };
+        if (upErr) return { error: uploadProblem(upErr.message) };
         return usePath(path);
       },
       'New resume saved. Open it, then approve it.',

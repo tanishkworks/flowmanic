@@ -31,7 +31,7 @@ Do these in order. "Settings" below means the environment variables of your host
 
 **1. Supabase (accounts, database, files)**
 
-- Create a project. Open the SQL editor and run `supabase/migrations/001_careers_platform.sql`, then `supabase/migrations/002_apply_system.sql` and `supabase/migrations/003_server_makes_work.sql`.
+- Create a project. Open the SQL editor and run `supabase/migrations/001_careers_platform.sql`, then `supabase/migrations/002_apply_system.sql`, `supabase/migrations/003_server_makes_work.sql` and `supabase/migrations/004_reminders_and_upload_limit.sql`.
 - Under Authentication, URL configuration, set the Site URL to your live address and add `https://YOUR-SITE/auth/callback` to the redirect URLs.
 - Copy the project address, the public key and the secret key into the settings.
 - Supabase can pause free projects, and then nothing is sent. Move to a paid plan before you sell.

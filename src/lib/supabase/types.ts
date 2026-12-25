@@ -52,6 +52,8 @@ export interface IntakeData {
   resume_told_at?: string;
   /** Set by the server: how often a payment reference was sent. */
   reference_tries?: string;
+  /** Set by the server: when the newest payment reference was sent. The time to check it runs from here. */
+  reference_sent_at?: string;
 }
 
 export interface OrderRow {

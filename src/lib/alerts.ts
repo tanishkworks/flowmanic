@@ -12,9 +12,9 @@ async function post(url: string, payload: unknown): Promise<void> {
 
 /**
  * Tells the Flowmanic team that something needs them (new audit, payment to check).
- * Sends plain text to every channel configured in the environment. Never throws.
+ * Sends plain text to every channel configured in the environment. Never throws. True when at least one arrived.
  */
-export async function alertTeam(subject: string, lines: string[]): Promise<void> {
+export async function alertTeam(subject: string, lines: string[]): Promise<boolean> {
   const text = [subject, '', ...lines].join('\n');
   const jobs: Promise<void>[] = [];
 
@@ -48,9 +48,12 @@ export async function alertTeam(subject: string, lines: string[]): Promise<void>
 
   if (jobs.length === 0) {
     console.warn(`[alerts] No alert channel configured, so nobody was told: ${subject}`);
-    return;
+    return false;
   }
+  let sent = false;
   for (const r of await Promise.allSettled(jobs)) {
     if (r.status === 'rejected') console.error('[alerts] failed:', (r.reason as Error).message);
+    else sent = true;
   }
+  return sent;
 }
