@@ -211,7 +211,7 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
       <section className="last">
         <div className="wrap">
             <h2>Start with the free check</h2>
-            <p>Pick your resume file and see the exact text hiring software reads from it. It takes seconds and you do not need an account.</p>
+            <p>Pick your resume file. You get a score, the lines to fix marked on your own page, and a match with any job post. No account needed.</p>
             <Link className="btn btn-black btn-lg" href={CHECK_HREF}>
               Check my resume free
             </Link>
