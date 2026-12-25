@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { needsResume, promise } from '../src/lib/admin/rewrites';
 import { receivedEmail, rejectedEmail } from '../src/lib/customer-mail';
-import { attachResume, cleanReference, couponUses, offerEnded, openRewrites, rewritesFull, submitReference } from '../src/lib/payments/orders';
+import { attachResume, cleanReference, couponUses, offerEnded, openRewrites, referenceTaken, rewritesFull, submitReference } from '../src/lib/payments/orders';
 import { fakeSupabase } from './fake-supabase';
 
 const REF = '412345678911';
@@ -142,4 +142,14 @@ test('the emails say not to pay again, and the rejection links to the same order
   const [, lost] = rejectedEmail({ id: '12345678-aaaa', slug: 'resume_remake', plan: 'Resume rewrite', amount: '₹499', reference: REF });
   for (const lines of [got, lost]) assert.match(lines.join('\n'), /do not pay again/);
   assert.match(lost.join('\n'), /\/checkout\/resume_remake\?order=12345678-aaaa/);
+});
+
+test('a payment already counted for one order cannot approve another, but two waiting orders do not block each other', async () => {
+  const { db, tables } = fakeSupabase({ orders: [order({ status: 'pending_verification', payment_reference: REF }), order({ id: 'o2', user_id: 'u2', status: 'pending_verification', payment_reference: REF })] });
+  const taken = () => referenceTaken(db, REF, 'o1', ['paid', 'refunded']);
+  assert.equal(await taken(), false);
+  tables.orders[1].status = 'paid';
+  assert.equal(await taken(), true);
+  tables.orders[1].status = 'refunded';
+  assert.equal(await taken(), true);
 });

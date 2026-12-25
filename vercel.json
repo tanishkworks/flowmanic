@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
   "functions": {
     "src/app/api/cron/remind/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]

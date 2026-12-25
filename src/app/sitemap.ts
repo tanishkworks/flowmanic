@@ -10,9 +10,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   if (isCareersMode()) {
+    // No date: search engines stop trusting a site that says every page changed just now
     return ['', '/resume-check', '/guides/two-column-resume', '/guides/high-ats-score-no-interview-calls', '/guides/bcom-fresher-resume', '/about', '/privacy', '/terms', '/refund-policy', '/shipping-policy', '/contact'].map((p) => ({
       url: `${base}${p}`,
-      lastModified: now,
       changeFrequency: (p === '' ? 'weekly' : 'monthly') as 'weekly' | 'monthly',
       priority: p === '' ? 1.0 : p === '/resume-check' ? 0.9 : 0.6,
     }));

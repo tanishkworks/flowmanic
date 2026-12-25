@@ -185,9 +185,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
               id="auth-password"
               type="password"
               required
-              minLength={6}
+              minLength={mode === 'login' ? undefined : 8}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              placeholder="At least 6 characters"
+              placeholder={mode === 'login' ? undefined : 'At least 8 characters'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

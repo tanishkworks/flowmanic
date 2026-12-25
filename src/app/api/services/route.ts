@@ -1,8 +1,11 @@
-import { cachedJson } from '@/lib/http';
+import { isCareersMode } from '@/config/siteMode';
+import { cachedJson, jsonError } from '@/lib/http';
 import { getSystems } from '@/lib/repo';
 
 /** Compact payload: only the fields a client needs (smaller response, better compression). */
 export async function GET(req: Request) {
+  // Only the agency site has these
+  if (isCareersMode()) return jsonError(404, 'Not found.');
   const systems = await getSystems();
   return cachedJson(
     req,
