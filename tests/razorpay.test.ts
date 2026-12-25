@@ -232,12 +232,11 @@ test('the older gateway webhook still works', async () => {
   assert.equal(s.order().status, 'refunded');
 });
 
-test('before opening, only the team can order, with test keys', async () => {
+test('once the shop is open, everyone pays for real, and test keys stay separate', async () => {
   const { checkoutFor, isCheckoutOpen, createRazorpayCheckout } = await load();
-  assert.equal(isCheckoutOpen(), false);
-  assert.equal(checkoutFor('someone@t.test'), null);
-  assert.equal(checkoutFor(undefined), null);
-  assert.equal(checkoutFor('boss@t.test'), 'test');
+  assert.equal(isCheckoutOpen(), true);
+  assert.equal(checkoutFor('someone@t.test'), 'live');
+  assert.equal(checkoutFor('boss@t.test'), 'live');
   const calls: { url: string; init?: RequestInit }[] = [];
   const input = { orderId: randomUUID(), planSlug: 'resume_remake', planName: 'Resume rewrite', amountInr: 499, currency: 'INR', userId: USER, userEmail: 'boss@t.test', returnUrl: '', test: true } as const;
   const out = await createRazorpayCheckout(input, apiReturning({ id: RZP, amount: 49900, currency: 'INR' }, 200, calls));
