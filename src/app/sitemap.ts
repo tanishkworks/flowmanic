@@ -10,7 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   if (isCareersMode()) {
-    return ['', '/resume-check', '/guides/two-column-resume', '/guides/high-ats-score-no-interview-calls', '/about', '/privacy', '/terms', '/refund-policy', '/shipping-policy', '/contact'].map((p) => ({
+    return ['', '/resume-check', '/guides/two-column-resume', '/guides/high-ats-score-no-interview-calls', '/guides/bcom-fresher-resume', '/about', '/privacy', '/terms', '/refund-policy', '/shipping-policy', '/contact'].map((p) => ({
       url: `${base}${p}`,
       lastModified: now,
       changeFrequency: (p === '' ? 'weekly' : 'monthly') as 'weekly' | 'monthly',

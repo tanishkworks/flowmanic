@@ -38,6 +38,7 @@ export default function Footer() {
               <li><Link href="/#how">How it works</Link></li>
               <li><Link href="/guides/two-column-resume">Two-column resumes, tested</Link></li>
               <li><Link href="/guides/high-ats-score-no-interview-calls">High score, no calls?</Link></li>
+              <li><Link href="/guides/bcom-fresher-resume">B.Com resume example</Link></li>
               <li><Link href="/#plans">Prices</Link></li>
               {accountsOpen ? (
                 <>
