@@ -87,7 +87,7 @@ const JOBISH = /\b(?:developer|engineer|analyst|manager|designer|intern|executiv
 
 export const datesIn = (s: string) => DATES.exec(s)?.[0].replace(/^\(|\)$/g, '').trim() ?? null;
 
-function findName(rows: Row[], firstHeading: number): string | null {
+function findName(rows: Row[], firstHeading: number): { text: string; i: number } | null {
   // With a side column the name can come after it, but it is still the largest line of the first page
   const sizes = rows.filter((r) => r.size && r.text.length > 2).map((r) => r.size!);
   const big = Math.max(0, ...sizes);
@@ -103,7 +103,7 @@ function findName(rows: Row[], firstHeading: number): string | null {
     })
     .filter(({ text }) => /^[\p{L}.'’ -]{3,40}$/u.test(text) && text.split(/\s+/).length <= 5 && /^\p{Lu}/u.test(text) && !JOBISH.test(text) && !DEGREE.test(text) && !headingKind(text) && !citiesIn(text).size && !skillsIn(text).length);
   if (!picks.length) return null;
-  return picks.sort((a, b) => b.size - a.size || a.i - b.i)[0].text;
+  return picks.sort((a, b) => b.size - a.size || a.i - b.i)[0];
 }
 
 /** Titles of jobs or projects: lines with a date, or short lines followed by bullet points. */
@@ -149,7 +149,11 @@ export function readProfile(r: ResumeText): Profile {
     ...sections.filter((s) => s.kind === 'personal').flatMap((s) => rows.slice(s.from, s.to)),
     ...rows.filter((x) => /\b(?:address|location|city)\s*[:\-–]/i.test(x.text)),
   ].map((x) => x.text).join('\n');
-  const city = [...citiesIn(head), ...citiesIn(personal)][0] ?? null;
+  const name = findName(rows, first);
+  // With a side column the lines under the name come after that column
+  const nextHeading = name ? sections.find((s) => s.from > name.i)?.from ?? rows.length : 0;
+  const underName = name ? rows.slice(name.i, Math.min(name.i + 4, nextHeading)).map((x) => x.text).join('\n') : '';
+  const city = [...citiesIn(head), ...citiesIn(underName), ...citiesIn(personal)][0] ?? null;
   const links = [...new Set([...text.matchAll(/(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com|behance\.net|leetcode\.com|kaggle\.com|medium\.com|[\w-]+\.github\.io|[\w-]+\.vercel\.app|[\w-]+\.netlify\.app)(?:\/[\w.%/-]*)?/gi)].map((m) => m[0].replace(/^https?:\/\/(?:www\.)?|[/.]+$/g, '')))];
   const education: Profile['education'] = [];
   for (const s of sections.filter((x) => x.kind === 'education')) {
@@ -165,7 +169,7 @@ export function readProfile(r: ResumeText): Profile {
     }
   }
   return {
-    name: findName(rows, first),
+    name: name?.text ?? null,
     email: EMAIL.exec(text)?.[0] ?? null,
     phone: PHONE.exec(text)?.[0].trim() ?? null,
     city: city && city.replace(/\b\p{L}/gu, (c) => c.toUpperCase()),
