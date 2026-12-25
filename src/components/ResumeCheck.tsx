@@ -14,7 +14,7 @@ const GROUP_TITLE: Record<Group, string> = { reading: 'Reading the file', detail
 
 function verdict(r: Report): string {
   const urgent = r.findings.some((f) => f.level === 'fix');
-  if (r.score >= 85 && !urgent) return 'Ready to send';
+  if (r.score >= 85 && !urgent) return r.findings.every((f) => f.level === 'ok') ? 'No problems found in our checks' : 'In good shape';
   if (r.score >= 70) return 'Close. Fix the points below';
   if (r.score >= 45) return 'Needs work before you apply';
   return 'Do not send this one yet';

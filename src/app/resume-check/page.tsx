@@ -22,12 +22,12 @@ export default function ResumeCheckPage() {
   return (
     <div className="portal-page">
       <div className="wrap">
-        <h1 className="h2" style={{ marginBottom: 14, maxWidth: '18ch' }}>
-          Check your resume before an employer does
+        <h1 className="h2" style={{ marginBottom: 14, maxWidth: 'none' }}>
+          Free ATS resume checker
         </h1>
         <p className="lead" style={{ marginBottom: 36 }}>
-          You get a score, the lines to fix marked on your own page, and a match with any job post. Free, in a few seconds,
-          with no account.
+          You get a score, the lines to fix marked on your own page, and a match with any job post. It takes a few seconds
+          and no account.
         </p>
         <ResumeCheck checkoutOpen={isCheckoutOpen()} />
         <section className="check-covers" aria-labelledby="covers">
