@@ -1,0 +1,5 @@
+/* The shared campaign panels, spaced like the other dashboard sheets */
+.desk { min-width: 0; }
+.desk > div { display: grid; gap: 20px; }
+.desk > div > * { min-width: 0; margin: 0; }
+.desk :global(.panel-box) > p { margin-bottom: 12px; max-width: 76ch; }

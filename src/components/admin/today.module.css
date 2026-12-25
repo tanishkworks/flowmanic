@@ -1,0 +1,19 @@
+/* The whole row is the link, so it is easy to press */
+.list > li { padding: 0 !important; }
+.list > li > * { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; min-height: 56px; padding: 11px 0; color: var(--ink); text-decoration: none; }
+.list > li > * > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.list a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.list time { flex: none; font-size: 15px; color: var(--muted); }
+.unread { font-size: 24px !important; }
+.sum { font: 700 21px/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.how { margin-top: 12px; }
+
+.bars { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 8px 12px; font-size: 15px; line-height: 20px; }
+.bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.bars span:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars i { display: block; height: 16px; }
+.bars b { display: block; height: 100%; min-width: 3px; background: var(--go); border-radius: 0 3px 3px 0; }
+.bars [data-none] { color: var(--muted); }
+.bars [data-none] span:last-child { font-weight: 400; }
+.bars [data-none] b { width: 1px !important; min-width: 0; background: var(--edge); }
+.num { text-decoration: none !important; }

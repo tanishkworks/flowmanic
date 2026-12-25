@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isOwner } from '@/lib/admin/owner';
 import { importJobs, MAX_CSV_CHARS } from '@/lib/jobs/import';
 import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
 import { createAdminSupabase } from '@/lib/supabase/server';
@@ -9,7 +10,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const { user, profile } = await getCurrentUserAndProfile();
   if (!user) return NextResponse.json({ error: 'Please log in first.' }, { status: 401 });
-  if (profile?.role !== 'admin') return NextResponse.json({ error: 'Only admins can import jobs.' }, { status: 403 });
+  if (!user || !isOwner({ user, profile })) return NextResponse.json({ error: 'Only admins can import jobs.' }, { status: 403 });
   if (Number(req.headers.get('content-length') || 0) > MAX_CSV_CHARS * 4) return NextResponse.json({ error: 'This file is too large.' }, { status: 413 });
 
   const body = (await req.json().catch(() => null)) as { csv?: unknown } | null;

@@ -1,33 +1,29 @@
-import { NextResponse } from 'next/server';
+import { isUuid } from '@/lib/admin/orders';
+import { OwnerError, ownerRoute } from '@/lib/admin/owner';
 import { markOrderRefunded } from '@/lib/payments/fulfillment';
-import { getCurrentUserAndProfile } from '@/lib/supabase/auth-helpers';
-import { createAdminSupabase } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
 /** "reject": the money never arrived. "refund": the money was sent back, so the work stops too. */
-export async function POST(req: Request) {
-  const { user, profile } = await getCurrentUserAndProfile();
-  if (!user || profile?.role !== 'admin') return NextResponse.json({ error: 'Only the team can do this.' }, { status: 403 });
-
-  const body = (await req.json().catch(() => ({}))) as { order_id?: unknown; action?: unknown };
-  const id = String(body.order_id || '');
-  const admin = createAdminSupabase();
-  if (!admin) return NextResponse.json({ error: 'The database is not connected.' }, { status: 503 });
-  if (!/^[0-9a-f-]{36}$/i.test(id) || (body.action !== 'reject' && body.action !== 'refund')) {
-    return NextResponse.json({ error: 'Unknown request.' }, { status: 400 });
-  }
+export const POST = ownerRoute(async ({ admin, body }) => {
+  const id = body.order_id;
+  if (!isUuid(id) || (body.action !== 'reject' && body.action !== 'refund')) throw new OwnerError('Unknown request. Refresh the page and try again.');
 
   if (body.action === 'reject') {
     const { data, error } = await admin.from('orders').update({ status: 'failed' }).eq('id', id).eq('status', 'pending_verification').select('id');
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    if (!data.length) return NextResponse.json({ error: 'This order is no longer waiting for a check.' }, { status: 409 });
-    return NextResponse.json({ ok: true, status: 'failed' });
+    if (error) throw new Error(error.message);
+    if (!data.length) throw new OwnerError('This order is no longer waiting for a check. Refresh the page.', 409);
+    return { status: 'failed' };
   }
 
-  const { data: order } = await admin.from('orders').select('status, raw_webhook_payload').eq('id', id).maybeSingle();
-  if (order?.status !== 'paid') return NextResponse.json({ error: 'Only a paid order can be marked as refunded.' }, { status: 409 });
+  const { data: order, error } = await admin.from('orders').select('status,raw_webhook_payload').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  // An order that is already refunded passes too, so pressing again can finish stopping the work
+  if (order?.status !== 'paid' && order?.status !== 'refunded') throw new OwnerError('Only a paid order can be marked as refunded. Refresh the page.', 409);
   const res = await markOrderRefunded(admin, id, { ...(order.raw_webhook_payload ?? {}), refunded_by_hand_at: new Date().toISOString() });
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: 500 });
-  return NextResponse.json({ ok: true, status: 'refunded' });
-}
+  if (!res.ok) {
+    console.error('[admin] refund failed:', res.error);
+    throw new OwnerError('Not everything was saved, and work on this order may still be running. Press the button again.', 500);
+  }
+  return { status: 'refunded' };
+});

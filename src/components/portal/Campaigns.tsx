@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { AdminCampaign, SystemCheck } from '@/lib/apply/campaign';
+import type { AdminCampaign } from '@/lib/apply/campaign';
 import type { ProfileRow } from '@/lib/supabase/types';
 import { post, type MissingStep } from './shared';
 import { usePortalTools, type PortalTools } from './tools';
@@ -132,9 +132,8 @@ function ImportJobs({ tools, openJobs }: { tools: PortalTools; openJobs: number 
   );
 }
 
-export default function Campaigns({ campaigns, openJobs, system, names }: { campaigns: AdminCampaign[] | null; openJobs: number | null; system: SystemCheck[]; names: Map<string, ProfileRow> }) {
+export default function Campaigns({ campaigns, openJobs, names }: { campaigns: AdminCampaign[] | null; openJobs: number | null; names: Map<string, ProfileRow> }) {
   const tools = usePortalTools();
-  const missing = system.filter((s) => !s.ready);
   return (
     <div>
       <div className="panel-box">
@@ -193,26 +192,6 @@ export default function Campaigns({ campaigns, openJobs, system, names }: { camp
             </table>
           </div>
         )}
-      </div>
-
-      <div className="panel-box">
-        <h3>System status</h3>
-        <p style={{ marginBottom: 16 }}>
-          {missing.length ? `${missing.length} of ${system.length} parts still need a setting. The names in brackets are what to add in your hosting settings.` : 'Every setting is filled in.'}
-        </p>
-        <ul className="ad-checks">
-          {[...missing, ...system.filter((s) => s.ready)].map((s) => (
-            <li key={s.name}>
-              <strong>{s.name}</strong>
-              <span className={`status-pill ${s.ready ? 'is-soft' : 'is-err'}`}>{s.ready ? 'Ready' : 'Missing'}</span>
-              {s.ready ? null : (
-                <p>
-                  {s.effect} <code>({s.settings.join(', ')})</code>
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
       </div>
 
       <ImportJobs tools={tools} openJobs={openJobs} />

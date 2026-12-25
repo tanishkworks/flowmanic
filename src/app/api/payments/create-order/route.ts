@@ -8,6 +8,11 @@ import type { IntakeData, PlanSlug } from '@/lib/supabase/types';
 
 export const runtime = 'nodejs';
 
+const INTAKE_FIELDS = [
+  'full_name', 'email', 'whatsapp_number', 'target_role', 'experience_level', 'preferred_locations',
+  'expected_ctc', 'linkedin_url', 'naukri_profile_url', 'notes', 'resume_path',
+] as const satisfies readonly (keyof IntakeData)[];
+
 interface CreateOrderBody {
   plan_slug?: string;
   coupon_code?: string;
@@ -119,9 +124,15 @@ export async function POST(req: Request) {
     }
 
     const adapter = getPaymentAdapter(getActivePaymentMode(open === 'test'));
-    const intakeData: IntakeData = body.intake_data || {};
+    // Only text is stored, and only so much of it, whatever the browser sends
+    const intakeData = Object.fromEntries(
+      INTAKE_FIELDS.flatMap((k) => {
+        const v = (body.intake_data as Record<string, unknown> | undefined)?.[k];
+        return typeof v === 'string' ? [[k, v.trim().slice(0, 2000)]] : [];
+      }),
+    ) as IntakeData;
     // Files are named by the browser, so only accept one from this customer's own folder
-    const resumePath = intakeData.resume_path ? String(intakeData.resume_path) : '';
+    const resumePath = intakeData.resume_path || '';
     if (resumePath && (!resumePath.startsWith(`${user.id}/uploads/`) || resumePath.includes('..'))) {
       return NextResponse.json({ error: 'Please upload your resume again.' }, { status: 400 });
     }
