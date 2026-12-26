@@ -333,11 +333,39 @@ async function checkGoogle(io: Io, { googleSignIn }: Switches): Promise<Found> {
   return { state: 'missing', detail: 'Google is off in Supabase, and the button is hidden.' };
 }
 
+const telegramUrl = (env: Env, method: string) =>
+  `https://api.telegram.org/bot${encodeURIComponent(val(env, 'TELEGRAM_BOT_TOKEN')).replace('%3A', ':')}/${method}`;
+/** The bot's public name, such as "@my_bot", or '' when Telegram did not say. */
+const botName = (a: Answer) => (/^\w{3,40}$/.test(a.body?.result?.username ?? '') ? `@${a.body.result.username}` : '');
+
 async function checkTelegram(io: Io): Promise<Found> {
-  const a = await ask(io, `https://api.telegram.org/bot${encodeURIComponent(val(io.env, 'TELEGRAM_BOT_TOKEN')).replace('%3A', ':')}/getMe`);
+  const a = await ask(io, telegramUrl(io.env, 'getMe'));
   if (refused(a) || a.status === 404) return { state: 'problem', detail: 'Telegram does not know this bot. Copy TELEGRAM_BOT_TOKEN again from BotFather.' };
   if (!isOk(a) || a.body?.ok !== true) return noAnswer('Telegram', a);
-  return { state: 'set', detail: 'The bot works. Only a test alert proves that it can write to your chat.' };
+  return { state: 'set', detail: `The bot ${botName(a)} works. Only a test alert proves that it can write to your chat.`.replace('  ', ' ') };
+}
+
+/**
+ * Why Telegram did not deliver, and which chat number would work. Asked only after a refusal.
+ * The number comes from people who wrote to the bot in the last day, never from our own settings.
+ */
+async function whyTelegramRefused(io: Io, sent: Answer): Promise<string> {
+  if (sent.status === 401 || sent.status === 404) return 'Telegram does not know this bot. Copy TELEGRAM_BOT_TOKEN again.';
+  const [me, updates] = await Promise.all([ask(io, telegramUrl(io.env, 'getMe')), ask(io, telegramUrl(io.env, 'getUpdates'))]);
+  const bot = botName(me) || 'your bot';
+  const chats = new Map<string, string>();
+  for (const u of Array.isArray(updates.body?.result) ? updates.body.result : []) {
+    const chat = u?.message?.chat;
+    if (chat?.type !== 'private' || !Number.isSafeInteger(chat.id)) continue;
+    chats.set(String(chat.id), String(chat.first_name ?? '').replace(/[^\p{L}\p{M} ]/gu, '').trim().slice(0, 30));
+  }
+  if (chats.has(val(io.env, 'TELEGRAM_CHAT_ID'))) return `Telegram refused it, but the chat number is right. Open ${bot} in Telegram, unblock it if you blocked it, and try again.`;
+  if (chats.size) {
+    const found = [...chats].slice(-5).map(([id, name]) => (name ? `${id} (${name})` : id)).join(', ');
+    return `The saved chat number is wrong. These people wrote to ${bot} in the last day: ${found}. Save your own number as TELEGRAM_CHAT_ID in Vercel, then deploy again.`;
+  }
+  if (updates.status === 409) return `Telegram refused it. Another tool, such as n8n, already uses ${bot}, so your chat number cannot be looked up here. Make a new bot only for Flowmanic.`;
+  return `Telegram refused it. Open ${bot} in Telegram, press Start, send it "hi", and send this test again. If it is still refused, this page will show your chat number.`;
 }
 
 async function checkAnthropic(io: Io): Promise<Found> {
@@ -401,11 +429,11 @@ export async function sendTestAlert(env: Env, fetchFn: typeof fetch = fetch, tim
   const subject = 'Test alert from your dashboard';
   const text = `${subject}\n\nYou pressed "Send a test alert" in Connections. If you can read this, alerts reach you here. Nothing else to do.`;
   const jobs: Promise<AlertResult>[] = [];
-  const add = (id: string, name: string, sent: Promise<Answer>, accepted: string, why: (a: Answer) => string) =>
+  const add = (id: string, name: string, sent: Promise<Answer>, accepted: string, why: (a: Answer) => string | Promise<string>) =>
     jobs.push(
-      sent.then((a) => {
+      sent.then(async (a) => {
         const good = isOk(a) && (id !== 'telegram' || a.body?.ok === true);
-        const failed = a.status === 0 ? 'It did not answer in time. The alert may still arrive.' : a.status === 429 || a.status >= 500 ? 'It is busy or down. Try again in a few minutes.' : why(a);
+        const failed = a.status === 0 ? 'It did not answer in time. The alert may still arrive.' : a.status === 429 || a.status >= 500 ? 'It is busy or down. Try again in a few minutes.' : good ? '' : await why(a);
         return { id, name, accepted: good, text: good ? accepted : failed };
       }),
     );
@@ -426,9 +454,9 @@ export async function sendTestAlert(env: Env, fetchFn: typeof fetch = fetch, tim
   if (val(env, 'TELEGRAM_BOT_TOKEN') && val(env, 'TELEGRAM_CHAT_ID')) {
     add(
       'telegram', 'Telegram',
-      ask(io, `https://api.telegram.org/bot${encodeURIComponent(val(env, 'TELEGRAM_BOT_TOKEN')).replace('%3A', ':')}/sendMessage`, {}, { chat_id: val(env, 'TELEGRAM_CHAT_ID'), text }),
+      ask(io, telegramUrl(env, 'sendMessage'), {}, { chat_id: val(env, 'TELEGRAM_CHAT_ID'), text }),
       'Telegram accepted it. Look in your chat.',
-      (a) => (a.status === 401 || a.status === 404 ? 'Telegram does not know this bot. Copy TELEGRAM_BOT_TOKEN again.' : 'Telegram refused it. Send your bot a message first, then check TELEGRAM_CHAT_ID.'),
+      (a) => whyTelegramRefused(io, a),
     );
   }
   for (const [id, name, setting, body] of [

@@ -176,3 +176,24 @@ test('a test alert reports each channel by itself', async () => {
   assert.deepEqual(got, { alert_email: true, telegram: false, slack: false, discord: true });
   assert.deepEqual(await sendTestAlert({}, fetchFn), []);
 });
+
+test('a refused Telegram alert says what to do and shows the right chat number', async () => {
+  const say = async (updates: Reply, env: Env = {}) => {
+    const { fetchFn } = web({
+      '/sendMessage': { status: 400, body: { ok: false } },
+      '/getMe': { status: 200, body: { ok: true, result: { username: 'flow_test_bot' } } },
+      '/getUpdates': updates,
+    });
+    // The list matches the first key it finds, so the general Telegram answer must not win
+    const only = (async (url: string, init: RequestInit) => fetchFn(url.replace('api.telegram.org', 'tg.test'), init)) as typeof fetch;
+    return (await sendTestAlert({ TELEGRAM_BOT_TOKEN: '1:zqleak-bot', TELEGRAM_CHAT_ID: '999', ...env }, only))[0].text;
+  };
+  const chat = (id: number, first_name: string, type = 'private') => ({ message: { chat: { id, first_name, type }, text: 'zqleak' } });
+  const wrote: Reply = { status: 200, body: { ok: true, result: [chat(42, 'Asha <b>'), chat(-7, 'Group', 'group')] } };
+  const wrong = await say(wrote);
+  assert.match(wrong, /@flow_test_bot in the last day: 42 \(Asha b\)\. /);
+  assert.ok(!/zqleak|999|Group/.test(wrong));
+  assert.match(await say(wrote, { TELEGRAM_CHAT_ID: '42' }), /number is right/);
+  assert.match(await say({ status: 200, body: { ok: true, result: [] } }), /press Start/);
+  assert.match(await say({ status: 409, body: { ok: false } }), /new bot only for Flowmanic/);
+});
