@@ -47,7 +47,27 @@ export default function OrdersBoard({ waiting, orders, q, status }: Props) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [note, setNote] = useState<{ text: ReactNode; bad?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
   const go = (to: string) => start(() => router.push(to, { scroll: false }));
+
+  // Shows the screenshot itself next to "Approve payment", not just a link, so a glance is enough to check it.
+  // The link stays good for 2 minutes; long enough to look at the picture here.
+  const waitingKey = (waiting?.list ?? [])
+    .filter((o) => o.hasProof)
+    .map((o) => o.id)
+    .join(',');
+  useEffect(() => {
+    let stopped = false;
+    for (const id of waitingKey ? waitingKey.split(',') : []) {
+      send('proof', { order_id: id }).then(({ data }) => {
+        if (!stopped && data?.url) setProofUrls((m) => ({ ...m, [id]: String(data.url) }));
+      });
+    }
+    return () => {
+      stopped = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingKey]);
 
   async function viewProof(id: string) {
     setNote(null);
@@ -132,7 +152,7 @@ export default function OrdersBoard({ waiting, orders, q, status }: Props) {
         ) : waiting.list.length ? (
           <ul className={css.queue}>
             {waiting.list.map((o) => (
-              <Waiting key={o.id} order={o} onAsk={(step) => setAsk({ step, order: o })} onProof={() => viewProof(o.id)} />
+              <Waiting key={o.id} order={o} proofUrl={proofUrls[o.id]} onAsk={(step) => setAsk({ step, order: o })} onProof={() => viewProof(o.id)} />
             ))}
           </ul>
         ) : (
@@ -218,7 +238,7 @@ function Find({ q, onFind }: { q: string; onFind: (text: string) => void }) {
   );
 }
 
-function Waiting({ order: o, onAsk, onProof }: { order: OrderView; onAsk: (s: Step) => void; onProof: () => void }) {
+function Waiting({ order: o, proofUrl, onAsk, onProof }: { order: OrderView; proofUrl?: string; onAsk: (s: Step) => void; onProof: () => void }) {
   return (
     <li className={css.pay}>
       <div className={css.who}>
@@ -244,6 +264,20 @@ function Waiting({ order: o, onAsk, onProof }: { order: OrderView; onAsk: (s: St
         </div>
       </dl>
       <Repeated order={o} />
+      {o.hasProof ? (
+        <button type="button" className={css.proof} onClick={onProof} title="Open the full screenshot or file">
+          {proofUrl && !/\.pdf(\?|$)/i.test(proofUrl) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={proofUrl} alt={`Payment screenshot from ${o.name}`} onError={(e) => (e.currentTarget.style.display = 'none')} />
+          ) : proofUrl ? (
+            <span className="adm-quiet">PDF file</span>
+          ) : (
+            <span className="sr-only">Loading the screenshot</span>
+          )}
+        </button>
+      ) : (
+        <span className="adm-quiet">No screenshot sent</span>
+      )}
       <div className="adm-acts">
         <button type="button" className="btn btn-black" onClick={() => onAsk('approve')}>
           Approve payment
@@ -253,11 +287,9 @@ function Waiting({ order: o, onAsk, onProof }: { order: OrderView; onAsk: (s: St
         </button>
         {o.hasProof ? (
           <button type="button" className="pt-link" onClick={onProof}>
-            View proof
+            View full screenshot
           </button>
-        ) : (
-          <span className="adm-quiet">No screenshot sent</span>
-        )}
+        ) : null}
         <button type="button" className="pt-link" onClick={() => onAsk('refund')}>
           I sent the money back
         </button>

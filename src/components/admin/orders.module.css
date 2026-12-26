@@ -14,6 +14,8 @@
 .said { font: 400 15px/1.2 var(--sans); letter-spacing: 0; color: var(--body); }
 .said:empty { display: none; }
 .repeat { margin: 0; }
+.proof { display: block; width: 96px; height: 96px; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--wash); cursor: zoom-in; }
+.proof img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- all orders ---------- */
 .label { display: block; margin-bottom: 8px; font: 600 16px/1.3 var(--sans); }

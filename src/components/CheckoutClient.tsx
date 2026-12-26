@@ -578,9 +578,10 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
                 />
               </div>
               <div className="field full">
-                <label htmlFor="proof-file">
-                  Payment screenshot <em>(optional)</em>
-                </label>
+                <label htmlFor="proof-file">Payment screenshot</label>
+                <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--body)' }}>
+                  Attach it and we can approve your order faster. Not required.
+                </p>
                 <div className="file-drop" style={{ background: '#fff' }}>
                   <input
                     id="proof-file"
