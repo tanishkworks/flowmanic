@@ -64,7 +64,9 @@ export function payingBy(env: Env): 'razorpay' | 'upi' | 'other' | 'nothing' {
 /** Everything the settings alone can tell. The page shows this at once, before the live checks are in. */
 export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
   const paying = payingBy(env);
-  const wantsRazorpay = val(env, 'PAYMENT_PROVIDER').toLowerCase() === 'razorpay';
+  // Flowmanic sells by UPI. Razorpay gets a row only if someone adds one of its keys.
+  const usesRazorpay = lacking(env, RAZORPAY_SETTINGS).length < RAZORPAY_SETTINGS.length;
+  const wantsRazorpay = usesRazorpay && val(env, 'PAYMENT_PROVIDER').toLowerCase() === 'razorpay';
 
   /** The usual case: a list of settings that must all be there. */
   const service = (s: Omit<Service, 'state' | 'missing' | 'stops' | 'live'> & { needs?: string[] } & Partial<Service>): Service => {
@@ -129,6 +131,7 @@ export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
       stops: paying === 'nothing' && !wantsRazorpay,
       link: upiGood ? { label: 'See your orders', href: '/admin/orders' } : { label: 'Open Vercel settings', href: VERCEL_SETTINGS },
     }),
+    ...(usesRazorpay ? [
     service({
       id: 'razorpay', group: 'sell', name: 'Payments by Razorpay', needs: RAZORPAY_SETTINGS,
       live: razorpayReady(env),
@@ -143,6 +146,7 @@ export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
       stops: paying === 'nothing' && wantsRazorpay,
       link: { label: 'Open Razorpay', href: 'https://dashboard.razorpay.com/' },
     }),
+    ] : []),
     service({
       id: 'google', group: 'sell', name: 'Sign-in with Google', live: Boolean(db.url && db.open),
       effect: 'Lets customers sign in without a password. Without it, they use email and a password.',
