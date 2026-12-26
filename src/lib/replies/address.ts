@@ -8,6 +8,9 @@ export function replyDomain(): string | null {
   return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain) ? domain : null;
 }
 
+/** True when /api/inbound/resend can read what arrives. Until then companies must answer to the customer's own inbox, or their replies are lost. */
+export const repliesOpen = (): boolean => Boolean(replyDomain() && process.env.RESEND_API_KEY && process.env.RESEND_WEBHOOK_SECRET);
+
 export function replyAddress(replyToken: string): string | null {
   const domain = replyDomain();
   const token = replyToken.toLowerCase();

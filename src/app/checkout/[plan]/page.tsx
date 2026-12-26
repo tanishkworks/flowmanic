@@ -67,12 +67,14 @@ async function loadUnpaidOrder(
       test,
     });
 
+  const noNewPayment = offerEnded(order) ? 'offer' : (await rewritesFull(createAdminSupabase(), planSlug)) ? 'full' : undefined;
   if (adapter.mode !== 'razorpay') {
     // The reference form stays, because the money may already be on its way. Only the way to pay is hidden.
-    const noNewPayment = offerEnded(order) ? 'offer' : (await rewritesFull(createAdminSupabase(), planSlug)) ? 'full' : undefined;
     const checkout = await session();
-    return { orderId: order.id, checkout: noNewPayment ? { ...checkout, upi: undefined } : checkout, rejected, noNewPayment };
+    return { orderId: order.id, checkout: noNewPayment ? { ...checkout, upi: undefined, redirectUrl: undefined } : checkout, rejected, noNewPayment };
   }
+  // Razorpay confirms a payment without a person looking, so this order cannot be paid here. The customer places a new one.
+  if (noNewPayment) return null;
 
   // Reuse the stored Razorpay order. A second one could be paid twice.
   if (order.payment_provider === provider && order.provider_order_id) {

@@ -90,12 +90,13 @@ describe('resume', () => {
     answer = (c) => (c.table === 'campaigns' && c.method === 'GET' ? [base] : [{ id: 'x' }]);
     const out = await lib.setResume(USER, CAMPAIGN, `${USER}/uploads/2_new.pdf`);
     assert.equal(out.status, 'setup');
-    const [first, second, third] = writes();
+    const [first, second, third, fourth] = writes();
     assert.equal(first.body.resume_approved_at, null);
     assert.equal(first.body.resume_text, null);
     assert.equal(first.query.get('user_id'), `eq.${USER}`);
     assert.equal(second.query.get('status'), 'eq.running');
     assert.deepEqual([third.table, third.query.get('status'), third.body.status, third.body.body], ['job_matches', 'eq.ready', 'found', null]);
+    assert.deepEqual([fourth.table, fourth.query.get('status'), fourth.body], ['job_matches', 'eq.skipped', { subject: null, body: null }]);
   });
 
   it('is not approved without the tick, or when the file on the page is an old one', async () => {

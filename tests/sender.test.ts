@@ -78,6 +78,9 @@ before(() => {
   process.env.GOOGLE_CLIENT_ID = 'client';
   process.env.GOOGLE_CLIENT_SECRET = 'secret';
   process.env.INBOUND_REPLY_DOMAIN = 'in.example.com';
+  // The reply address is used only when replies can be read. Alerts are faked in every run, so this key sends nothing.
+  process.env.RESEND_API_KEY = 're_test';
+  process.env.RESEND_WEBHOOK_SECRET = 'whsec_test';
   db = client();
 });
 

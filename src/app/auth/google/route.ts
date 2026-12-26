@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { safeNextPath } from '@/lib/safe-path';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { createServerSupabase, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { logError } from '@/lib/log';
 
 export const runtime = 'nodejs';
@@ -27,12 +27,14 @@ export async function POST(req: Request) {
   const jar = await cookies();
   const next = safeNextPath(jar.get(NEXT)?.value ?? null);
   const nonce = jar.get(NONCE)?.value;
-  const form = await req.formData().catch(() => null);
+  const csrfCookie = jar.get('g_csrf_token')?.value;
+  // Without accounts or without both cookies the answer is already no, so the form is not read
+  const form = isSupabaseServerConfigured() && nonce && csrfCookie ? await req.formData().catch(() => null) : null;
   const token = form?.get('credential');
   const csrf = form?.get('g_csrf_token');
 
-  let why = 'the form or its cookies were missing';
-  if (typeof token === 'string' && typeof csrf === 'string' && csrf && csrf === jar.get('g_csrf_token')?.value && nonce) {
+  let why = 'accounts are not set up, or the form or its cookies were missing';
+  if (typeof token === 'string' && typeof csrf === 'string' && csrf && csrf === csrfCookie && nonce) {
     const supabase = await createServerSupabase();
     const res = await supabase?.auth.signInWithIdToken({ provider: 'google', token, nonce });
     why = res ? (res.error?.message ?? '') : 'accounts are not set up';

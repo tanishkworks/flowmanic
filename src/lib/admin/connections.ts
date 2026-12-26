@@ -56,8 +56,8 @@ export function payingBy(env: Env): 'razorpay' | 'upi' | 'other' | 'nothing' {
   const provider = val(env, 'PAYMENT_PROVIDER').toLowerCase();
   if (provider === 'razorpay') return razorpayReady(env) ? 'razorpay' : upi ? 'upi' : 'nothing';
   const confirms = Boolean(env.PAYMENT_WEBHOOK_SECRET);
-  if (provider === 'hosted_link' && confirms && env.NEXT_PUBLIC_CHECKOUT_URL_REMAKE) return 'other';
-  if (provider === 'gateway_api' && confirms && env.PAYMENT_GATEWAY_BASE_URL && env.PAYMENT_GATEWAY_API_KEY) return 'other';
+  if (provider === 'hosted_link' && env.NEXT_PUBLIC_CHECKOUT_URL_REMAKE) return confirms ? 'other' : 'nothing';
+  if (provider === 'gateway_api' && env.PAYMENT_GATEWAY_BASE_URL && env.PAYMENT_GATEWAY_API_KEY) return confirms ? 'other' : 'nothing';
   return upi ? 'upi' : 'nothing';
 }
 
@@ -124,7 +124,9 @@ export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
       detail: upiGood
         ? paying === 'upi'
           ? 'Your UPI ID is in, and customers pay this way now. Only a real payment proves that the money arrives.'
-          : 'Your UPI ID is in, but customers pay another way now.'
+          : paying === 'nothing'
+            ? 'Checkout is closed: PAYMENT_PROVIDER sends customers to another payment page, but PAYMENT_WEBHOOK_SECRET is missing, so those payments could never be confirmed. Add it, or set PAYMENT_PROVIDER to upi_verified.'
+            : 'Your UPI ID is in, but customers pay another way now.'
         : upiTyped
           ? 'UPI_ID does not look like a UPI ID, so the site ignores it. It should look like name@bank.'
           : paying === 'nothing' ? 'No way to pay is set up, so nobody can buy.' : 'Not needed while customers pay another way.',

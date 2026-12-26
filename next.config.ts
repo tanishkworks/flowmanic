@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: true },
 
   images: {
+    // Only the old agency site shows a picture through Next's image resizer. Everywhere else its address answers 404.
+    unoptimized: process.env.NEXT_PUBLIC_SITE_MODE !== 'agency',
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     deviceSizes: [640, 828, 1080, 1440, 1920],

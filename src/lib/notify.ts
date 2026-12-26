@@ -36,13 +36,13 @@ export async function notifyLead(lead: LeadInput, id: string | null): Promise<vo
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 24px; border-radius: 8px;">
               <h2 style="color: #0B54F7; margin-top: 0;">⚡ New Free Audit Request</h2>
-              <p><strong>Name:</strong> ${lead.name}</p>
-              <p><strong>Email:</strong> <a href="mailto:${lead.email}">${lead.email}</a></p>
-              <p><strong>Agency:</strong> ${lead.agency}</p>
-              ${lead.website ? `<p><strong>Website:</strong> <a href="${lead.website}">${lead.website}</a></p>` : ''}
-              <p><strong>Team Size:</strong> ${lead.teamSize}</p>
-              <p><strong>Automate First:</strong> ${lead.interest}</p>
-              ${lead.message ? `<p><strong>Message / Team's Time:</strong><br/>${lead.message}</p>` : ''}
+              <p><strong>Name:</strong> ${escapeHtml(lead.name)}</p>
+              <p><strong>Email:</strong> <a href="mailto:${escapeHtml(lead.email)}">${escapeHtml(lead.email)}</a></p>
+              <p><strong>Agency:</strong> ${escapeHtml(lead.agency)}</p>
+              ${lead.website ? `<p><strong>Website:</strong> <a href="${escapeHtml(lead.website)}">${escapeHtml(lead.website)}</a></p>` : ''}
+              <p><strong>Team Size:</strong> ${escapeHtml(lead.teamSize)}</p>
+              <p><strong>Automate First:</strong> ${escapeHtml(lead.interest)}</p>
+              ${lead.message ? `<p><strong>Message / Team's Time:</strong><br/>${escapeHtml(lead.message)}</p>` : ''}
             </div>
           `,
         })
@@ -120,6 +120,10 @@ export async function notifyLead(lead: LeadInput, id: string | null): Promise<vo
 
 function stroke(val?: string | null): boolean {
   return !val;
+}
+
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function escapeMarkdown(text: string): string {

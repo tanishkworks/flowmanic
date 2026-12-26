@@ -30,9 +30,8 @@ export function jsonError(status: number, message: string, extra: Record<string,
 }
 
 export function clientIp(req: Request): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  return req.headers.get('x-real-ip') || 'unknown';
+  // nginx and Vercel set x-real-ip themselves. The first address in x-forwarded-for can be made up by the visitor.
+  return req.headers.get('x-real-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || 'unknown';
 }
 
 export function hashIp(ip: string): string {

@@ -16,19 +16,7 @@ interface SubmitProofBody {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json().catch(() => ({}))) as SubmitProofBody;
-    const orderId = String(body.order_id || '').trim();
-    const reference = cleanReference(body.payment_reference);
-    const proofPath = String(body.payment_proof_path || '').trim() || null;
-
-    // The reference is the only thing that can be matched against the bank
-    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !reference) {
-      return NextResponse.json(
-        { error: 'Enter the 12-digit reference (UTR) from your UPI app. It is in the details of the payment.' },
-        { status: 400 },
-      );
-    }
-
+    // Who is asking comes first, so nothing a stranger sends is read
     const supabase = await createServerSupabase();
     const admin = createAdminSupabase();
     if (!supabase || !admin) {
@@ -40,6 +28,19 @@ export async function POST(req: Request) {
     } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
+    }
+
+    const body = (await req.json().catch(() => ({}))) as SubmitProofBody;
+    const orderId = String(body.order_id || '').trim();
+    const reference = cleanReference(body.payment_reference);
+    const proofPath = String(body.payment_proof_path || '').trim() || null;
+
+    // The reference is the only thing that can be matched against the bank
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !reference) {
+      return NextResponse.json(
+        { error: 'Enter the 12-digit reference (UTR) from your UPI app. It is in the details of the payment.' },
+        { status: 400 },
+      );
     }
     if (proofPath && (!proofPath.startsWith(`${user.id}/payment_proofs/`) || proofPath.includes('..'))) {
       return NextResponse.json({ error: 'Please upload your screenshot again.' }, { status: 400 });
