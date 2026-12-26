@@ -33,8 +33,8 @@ export default function PrivacyPage() {
               you give them.
             </li>
             <li>
-              Orders and payment references, and the payment details Razorpay sends us, such as your payment method, email
-              and phone number. If you pay by UPI: the payment reference and any screenshot you send. We never see your full card number, card PIN or UPI PIN.
+              Orders and payment references. You pay by UPI: we keep the payment reference and any screenshot you send.
+              We never see your full card number, card PIN or UPI PIN.
             </li>
           </ul>
 
@@ -59,7 +59,6 @@ export default function PrivacyPage() {
             <li>Supabase stores accounts, the database and files.</li>
             <li>Anthropic provides the AI described above.</li>
             <li>Resend delivers our emails to you, such as sign-up links and order updates, and alerts to our team.</li>
-            <li>Razorpay handles payments.</li>
             <li>Our hosting company runs this website and counts visits.</li>
           </ul>
           <p>

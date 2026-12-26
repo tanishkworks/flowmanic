@@ -70,8 +70,8 @@ export default function TermsPage() {
 
           <h2>6. Prices and payment</h2>
           <p>
-            Prices are in Indian rupees and you pay once per order. Payment is by UPI or through Razorpay, depending on
-            what checkout offers. A person checks UPI payments by hand. Work starts after the payment is confirmed. Cancellation and refunds follow our{' '}
+            Prices are in Indian rupees and you pay once per order. Payment is by UPI. A person checks UPI payments by
+            hand. Work starts after the payment is confirmed. Cancellation and refunds follow our{' '}
             <Link href="/refund-policy">refund policy</Link>.
           </p>
 
