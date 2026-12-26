@@ -779,7 +779,6 @@ export function systemStatus(env: Record<string, string | undefined> = process.e
     check('Automatic runs', 'Nothing runs by itself: no job search, no matching and no sending.', ['CRON_SECRET']),
     check('AI writing and matching', 'Jobs are not matched and emails are not written.', ['ANTHROPIC_API_KEY']),
     check('Replies in the portal', 'Replies go to the customer’s inbox only and are not shown in the portal.', ['INBOUND_REPLY_DOMAIN', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET']),
-    check('Razorpay payments', 'Customers cannot pay by card or Razorpay.', ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']),
     check('Site address', 'Links in emails may point to the wrong place.', ['NEXT_PUBLIC_SITE_URL']),
     check('Applying plans on sale', 'The plans that include applying show as opening soon.', ['NEXT_PUBLIC_APPLICATIONS_OPEN'], env.NEXT_PUBLIC_APPLICATIONS_OPEN === 'true'),
   ];

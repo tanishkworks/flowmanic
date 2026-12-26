@@ -125,6 +125,11 @@ test('only a missing way to pay stops sales, not the unused one', () => {
   assert.deepEqual(stops({ PAYMENT_PROVIDER: 'upi_verified', UPI_ID: '' }), ['upi']);
   assert.deepEqual(stops({ PAYMENT_PROVIDER: '', UPI_ID: 'not an id' }), ['upi']);
   assert.equal(payingBy({ ...full, RAZORPAY_KEY_ID: 'rzp_test_1' }), 'upi');
+  // Without any Razorpay key it is not listed at all, and UPI carries the warning
+  const none = { RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '' };
+  assert.ok(!fromSettings({ ...full, ...none }, off).some((s) => s.id === 'razorpay'));
+  assert.deepEqual(stops(none), []);
+  assert.deepEqual(stops({ ...none, UPI_ID: '' }), ['upi']);
 });
 
 test('refused Razorpay keys stop sales only while customers pay that way', async () => {
