@@ -39,8 +39,9 @@ export function isPaymentConfigured(hostedCheckoutUrl?: string | null, test = fa
   if (test) return false;
   // Without the webhook secret a payment could never be confirmed
   const confirms = Boolean(process.env.PAYMENT_WEBHOOK_SECRET);
-  if (mode === 'gateway_api' && confirms && process.env.PAYMENT_GATEWAY_BASE_URL && process.env.PAYMENT_GATEWAY_API_KEY) return true;
-  if (mode === 'hosted_link' && confirms && hostedCheckoutUrl) return true;
+  // A UPI ID does not help here, because the adapter sends the customer to the gateway or the link and not to UPI
+  if (mode === 'gateway_api' && process.env.PAYMENT_GATEWAY_BASE_URL && process.env.PAYMENT_GATEWAY_API_KEY) return confirms;
+  if (mode === 'hosted_link' && hostedCheckoutUrl) return confirms;
   return Boolean(brand.upiId);
 }
 
@@ -200,6 +201,7 @@ const gatewayApiAdapter: PaymentAdapter = {
       providerOrderId: String(data.provider_order_id || data.id || '') || undefined,
       providerPaymentId: String(data.payment_id || data.transaction_id || '') || undefined,
       amountInr: Number(data.amount_inr || data.amount || 0) || undefined,
+      currency: typeof data.currency === 'string' && data.currency ? data.currency.toUpperCase() : undefined,
       rawPayload: json,
     };
   },

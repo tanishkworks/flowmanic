@@ -293,6 +293,16 @@ export async function setResume(userId: string, campaignId: string, path: unknow
       .eq('status', 'ready')
       .select('id'),
   );
+  // An email the customer skipped could be put back later, so its old text goes too
+  must(
+    await admin
+      .from('job_matches')
+      .update({ subject: null, body: null })
+      .eq('campaign_id', c.id)
+      .eq('channel', 'email')
+      .eq('status', 'skipped')
+      .select('id'),
+  );
   return { status: c.status === 'running' ? 'setup' : c.status };
 }
 

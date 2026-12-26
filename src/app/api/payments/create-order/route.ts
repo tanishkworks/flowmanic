@@ -26,17 +26,7 @@ interface CreateOrderBody {
 
 export async function POST(req: Request) {
   try {
-    const body = ((await req.json().catch(() => null)) ?? {}) as CreateOrderBody;
-    const planSlug = String(body.plan_slug || '') as PlanSlug;
-
-    if (!planSlug || planSlug === 'free_audit' || !Object.hasOwn(planMap, planSlug)) {
-      return NextResponse.json({ error: 'Invalid paid plan selected.' }, { status: 400 });
-    }
-
-    if (!isPlanOpen(planMap[planSlug])) {
-      return NextResponse.json({ error: 'Applications are not open yet. The resume rewrite is available now.' }, { status: 409 });
-    }
-
+    // Who is asking comes first, so nothing a stranger sends is read
     const supabase = await createServerSupabase();
     if (!supabase) {
       return NextResponse.json(
@@ -51,6 +41,17 @@ export async function POST(req: Request) {
 
     if (!user) {
       return NextResponse.json({ error: 'Please sign in to place an order.' }, { status: 401 });
+    }
+
+    const body = ((await req.json().catch(() => null)) ?? {}) as CreateOrderBody;
+    const planSlug = String(body.plan_slug || '') as PlanSlug;
+
+    if (!planSlug || planSlug === 'free_audit' || !Object.hasOwn(planMap, planSlug)) {
+      return NextResponse.json({ error: 'Invalid paid plan selected.' }, { status: 400 });
+    }
+
+    if (!isPlanOpen(planMap[planSlug])) {
+      return NextResponse.json({ error: 'Applications are not open yet. The resume rewrite is available now.' }, { status: 409 });
     }
 
     // Authoritative price lookup from Supabase `plans` table (NEVER trust price from client)

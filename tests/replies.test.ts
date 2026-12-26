@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto, { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { Resend } from 'resend';
-import { replyAddress, replyTokens } from '../src/lib/replies/address';
+import { repliesOpen, replyAddress, replyTokens } from '../src/lib/replies/address';
 import { classify } from '../src/lib/replies/classify';
 import { handleReceived, type InboundDeps } from '../src/lib/replies/inbound';
 import { htmlToText } from '../src/lib/replies/text';
@@ -19,7 +19,7 @@ function setup(mail: Record<string, unknown> = {}, attachments: Record<string, u
   const user = randomUUID();
   const fake = fakeSupabase(
     {
-      job_matches: [{ id: randomUUID(), user_id: user, to_email: 'jobs@acme.test', reply_token: TOKEN, jobs: { title: 'Developer', company: 'Acme' } }],
+      job_matches: [{ id: randomUUID(), user_id: user, to_email: 'jobs@acme.test', reply_token: TOKEN, claimed_at: '2026-01-01T05:00:00Z', jobs: { title: 'Developer', company: 'Acme' } }],
       profiles: [{ id: user, email: 'asha@mail.test' }],
       gmail_connections: [{ user_id: user, gmail_address: 'asha.gmail@mail.test' }],
       replies: [],
@@ -68,6 +68,18 @@ test('reply addresses go both ways and need a domain', () => {
   assert.equal(replyAddress(TOKEN), null);
   assert.deepEqual(replyTokens([ADDRESS]), []);
   process.env.INBOUND_REPLY_DOMAIN = 'reply.flowmanic.test';
+});
+
+test('the reply address is used only when replies can be read', () => {
+  const { RESEND_API_KEY, RESEND_WEBHOOK_SECRET } = process.env;
+  process.env.RESEND_API_KEY = 're_test';
+  process.env.RESEND_WEBHOOK_SECRET = '';
+  assert.equal(repliesOpen(), false);
+  process.env.RESEND_WEBHOOK_SECRET = 'whsec_test';
+  assert.equal(repliesOpen(), true);
+  process.env.RESEND_API_KEY = '';
+  assert.equal(repliesOpen(), false);
+  Object.assign(process.env, { RESEND_API_KEY: RESEND_API_KEY ?? '', RESEND_WEBHOOK_SECRET: RESEND_WEBHOOK_SECRET ?? '' });
 });
 
 test('webhook signatures: good, forged, changed and old', () => {
@@ -222,4 +234,11 @@ test('sizes are bounded and control characters removed', async () => {
   assert.ok(!s.tables.replies[0].body_text.includes('\u0000'));
   assert.doesNotMatch(s.sent[0].payload.subject, /[\r\n]/);
   assert.ok(s.sent[0].payload.text.includes('cut off'));
+});
+
+test('an answer to an email that was never sent changes nothing', async () => {
+  const early = setup({ text: 'Please stop emailing us.' });
+  early.tables.job_matches[0].claimed_at = null;
+  await early.run();
+  assert.deepEqual([early.tables.do_not_email.length, early.tables.replies.length, early.sent.length, early.outcomes.length], [0, 0, 0, 0]);
 });

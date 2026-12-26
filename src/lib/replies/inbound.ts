@@ -27,7 +27,7 @@ export interface ReceivedEvent {
   data?: { email_id?: string; to?: string[]; cc?: string[]; bcc?: string[]; received_for?: string[] };
 }
 
-type Match = Pick<JobMatch, 'id' | 'user_id' | 'to_email'> & { jobs: { title: string; company: string } | null };
+type Match = Pick<JobMatch, 'id' | 'user_id' | 'to_email' | 'claimed_at'> & { jobs: { title: string; company: string } | null };
 
 interface Mail {
   id: string;
@@ -183,7 +183,7 @@ export async function handleReceived(event: ReceivedEvent, deps: InboundDeps): P
   const tokens = replyTokens([...(d.to ?? []), ...(d.cc ?? []), ...(d.bcc ?? []), ...(d.received_for ?? [])]).slice(0, 5);
   if (!tokens.length) return none('no reply address');
   const matches = (must(
-    await db.from('job_matches').select('id, user_id, to_email, jobs(title, company)').in('reply_token', tokens),
+    await db.from('job_matches').select('id, user_id, to_email, claimed_at, jobs(title, company)').in('reply_token', tokens),
     'Match',
   ) ?? []) as unknown as Match[];
   if (!matches.length) return none('unknown reply address');
@@ -199,6 +199,8 @@ export async function handleReceived(event: ReceivedEvent, deps: InboundDeps): P
   let forwarded = 0;
 
   for (const match of matches) {
+    // Nobody can answer an email that was never sent. Without this, a customer could block a company for everyone.
+    if (!match.claimed_at) continue;
     const [profile, gmail] = await Promise.all([
       db.from('profiles').select('email').eq('id', match.user_id).maybeSingle(),
       db.from('gmail_connections').select('gmail_address').eq('user_id', match.user_id).maybeSingle(),

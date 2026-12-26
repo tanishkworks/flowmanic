@@ -130,6 +130,10 @@ test('only a missing way to pay stops sales, not the unused one', () => {
   assert.ok(!fromSettings({ ...full, ...none }, off).some((s) => s.id === 'razorpay'));
   assert.deepEqual(stops(none), []);
   assert.deepEqual(stops({ ...none, UPI_ID: '' }), ['upi']);
+  // A payment page whose payments cannot be confirmed closes checkout, even with a UPI ID
+  const link = { PAYMENT_PROVIDER: 'hosted_link', NEXT_PUBLIC_CHECKOUT_URL_REMAKE: 'https://pay.example.test/rewrite' };
+  assert.deepEqual(stops(link), ['upi']);
+  assert.deepEqual(stops({ ...link, PAYMENT_WEBHOOK_SECRET: 'zqleak-other' }), []);
 });
 
 test('refused Razorpay keys stop sales only while customers pay that way', async () => {

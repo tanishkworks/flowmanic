@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 /** A customer uploaded a resume in the dashboard. Puts it on their unfinished rewrites and tells the team. */
 export async function POST(req: Request) {
   try {
-    const body = (await req.json().catch(() => ({}))) as { resume_path?: unknown };
+    // Who is asking comes first, so nothing a stranger sends is read
     const supabase = await createServerSupabase();
     const admin = createAdminSupabase();
     if (!supabase || !admin) return NextResponse.json({ error: 'Accounts are not set up yet.' }, { status: 503 });
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 });
 
+    const body = (await req.json().catch(() => ({}))) as { resume_path?: unknown };
     const path = body.resume_path;
     if (!isCustomerFile(user.id, path) || !path.startsWith(`${user.id}/uploads/`)) {
       return NextResponse.json({ error: 'Please upload your resume again, as a PDF or Word file.' }, { status: 400 });

@@ -198,6 +198,9 @@ type FoundRow = { id: string; channel: 'email' | 'link'; jobs: JobText };
 async function writeFound(db: Db, ask: Ask, c: Campaign, who: Customer, shared: string, now: Date, left: () => number, timeout: () => number, res: TickResult): Promise<void> {
   const rows = (must(await db.from('job_matches').select('id, channel, jobs!inner(title, company, location, description)').eq('campaign_id', c.id).eq('status', 'found').order('score', { ascending: false }).limit(200), 'read new matches') ?? []) as unknown as FoundRow[];
   const save = async (id: string, change: Record<string, unknown>) => {
+    // The AI takes a while. Text from a resume that was changed meanwhile is thrown away and written again later.
+    const fresh = must(await db.from('campaigns').select('resume_path').eq('id', c.id).maybeSingle(), 'read resume');
+    if (fresh?.resume_path !== c.resume_path) return false;
     // Only while still "found", so a change made meanwhile by the customer or another run stays
     const done = must(await db.from('job_matches').update(change).eq('id', id).eq('status', 'found').select('id'), 'save text');
     return Boolean(done?.length);

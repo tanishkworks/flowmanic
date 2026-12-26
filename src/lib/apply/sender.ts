@@ -4,7 +4,7 @@ import { accessTokenFor, closeConnection, isGmailConfigured, type GmailConnectio
 import { buildMessage, isPlainAddress, resumeFilename, resumeType } from '@/lib/gmail/mime';
 import type { Fetch } from '@/lib/gmail/oauth';
 import { sendMessage } from '@/lib/gmail/send';
-import { replyAddress } from '@/lib/replies/address';
+import { repliesOpen, replyAddress } from '@/lib/replies/address';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { recordApplication } from './record';
 import { companyKey, type Campaign, type Job, type JobMatch } from './types';
@@ -325,6 +325,14 @@ async function sendClaimed(
     const { error } = await db.from('job_matches').update(values).eq('id', match.id).eq('status', 'sending');
     if (error) throw new Error(`Email ${match.id} not updated: ${error.message}`);
   };
+  /** Back in line for later. If the resume was changed meanwhile, the text from the old one goes, and a new one is written. */
+  const putBack = async (error: string | null = null) => {
+    await settle({ status: 'ready', error });
+    const now = must(await db.from('campaigns').select('resume_path').eq('id', campaign.id).maybeSingle(), 'Campaign') as Pick<Campaign, 'resume_path'> | null;
+    if (!now || now.resume_path === campaign.resume_path) return;
+    const { error: failed } = await db.from('job_matches').update({ status: 'found', subject: null, body: null }).eq('id', match.id).eq('status', 'ready');
+    if (failed) throw new Error(`Email ${match.id} not updated: ${failed.message}`);
+  };
 
   // Up to the send itself nothing has left, so any problem here puts the email back
   let job: Job;
@@ -344,7 +352,7 @@ async function sendClaimed(
     const c = must(fresh, 'Campaign') as Pick<Campaign, 'status' | 'resume_path' | 'resume_approved_at'> | null;
     const g = must(conn, 'Gmail connection') as Pick<GmailConnection, 'refresh_token_enc'> | null;
     if (c?.status !== 'running' || !c.resume_approved_at || c.resume_path !== campaign.resume_path || g?.refresh_token_enc !== p.conn.refresh_token_enc) {
-      await settle({ status: 'ready' });
+      await putBack();
       return 'stop';
     }
     job = found!;
@@ -352,13 +360,13 @@ async function sendClaimed(
       fromAddress: p.conn.gmail_address,
       fromName: p.name,
       to: match.to_email!.trim(),
-      replyTo: replyAddress(match.reply_token),
+      replyTo: repliesOpen() ? replyAddress(match.reply_token) : null,
       subject: match.subject!,
       body: match.body!,
       attachment: { filename: resumeFilename(p.name, p.resume.extension), contentType: p.resume.contentType, bytes: p.resume.bytes },
     });
   } catch (e) {
-    await settle({ status: 'ready' });
+    await putBack();
     throw e;
   }
 
@@ -375,7 +383,7 @@ async function sendClaimed(
   logWarn('send', `campaign ${campaign.id}: ${res.detail}`);
   if (res.kind === 'not_sent') {
     // claimed_at stays, so the try still counts towards today
-    await settle({ status: 'ready', error: 'Gmail did not take this email. We will try again.' });
+    await putBack('Gmail did not take this email. We will try again.');
     if (res.fault === 'account') await closeConnection(db, p.conn, 'error', 'Gmail refused to send from this account.');
     if (res.fault === 'setup') tick.setupProblems.add(res.detail);
     note(tick, campaign.id, res.detail);
