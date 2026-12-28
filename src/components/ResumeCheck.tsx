@@ -4,6 +4,7 @@ import { track } from '@vercel/analytics';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
 import { checkResume, matchJob, openResume, rowsOf, type DrawPage, type Finding, type Group, type OpenedResume, type Report, type Row } from '@/lib/resume-check';
+import { count } from '@/lib/count';
 import { brand, formatInr, planMap } from '@/config/brand';
 import s from './ResumeCheck.module.css';
 
@@ -49,7 +50,7 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
       setOpened(next);
       setName(sample ? 'Sample resume' : file.name);
       setActive(null);
-      track(sample ? 'resume_check_sample' : 'resume_check_finished');
+      count(sample ? 'resume_check_sample' : 'resume_check_finished');
     } catch {
       setError('We could not open this file. If it has a password, remove it. Otherwise export the resume again and retry.');
     } finally {
@@ -383,7 +384,7 @@ function JobSheet({ opened }: { opened: OpenedResume }) {
   useEffect(() => {
     if (!m || counted.current) return;
     counted.current = true;
-    track('job_match_used');
+    count('job_match_used');
   }, [m]);
 
   return (
@@ -510,7 +511,7 @@ function Offer({ report, checkoutOpen }: { report: Report; checkoutOpen: boolean
           : `Everything above can be fixed for free in Word, then checked here again. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
       </p>
       {checkoutOpen ? (
-        <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => track('rewrite_button_pressed')}>
+        <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => count('rewrite_button_pressed')}>
           Get my resume rewritten
         </Link>
       ) : (
