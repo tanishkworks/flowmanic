@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         </h1>
         <div className="prose-block">
           <p>
-            Last updated: 25 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
+            Last updated: 28 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
             else handles it. Questions go to {mail}.
           </p>
 
@@ -36,6 +36,7 @@ export default function PrivacyPage() {
               Orders and payment references. You pay by UPI: we keep the payment reference and any screenshot you send.
               We never see your full card number, card PIN or UPI PIN.
             </li>
+            <li>Daily totals of visits, resume checks and button presses. They are numbers only and do not say who you are.</li>
           </ul>
 
           <h2>2. What we use it for</h2>

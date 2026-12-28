@@ -12,6 +12,13 @@
         }
       ]
     },
+    "src/app/api/cron/weekly/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
     "src/app/api/cron/backup/route.ts": {
       "experimentalTriggers": [
         {
@@ -24,6 +31,10 @@
     "remind-owner": {
       "schedule": "5 * * * *",
       "function": "api/cron/remind"
+    },
+    "weekly-numbers": {
+      "schedule": "30 4 * * 1",
+      "function": "api/cron/weekly"
     },
     "nightly-backup": {
       "schedule": "30 20 * * *",

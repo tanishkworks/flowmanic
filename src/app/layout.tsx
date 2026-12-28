@@ -3,6 +3,7 @@ import { Archivo, Hanken_Grotesk, Inter } from 'next/font/google';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
 import systems from '@/content/systems.json';
+import CountVisit from '@/components/CountVisit';
 import Cursor from '@/components/Cursor';
 import Dock from '@/components/Dock';
 import Footer from '@/components/Footer';
@@ -128,6 +129,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SmoothScroll />
         <RevealObserver />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdGraph) }} />
+        {isCareersMode() ? <CountVisit /> : null}
         <Analytics />
         <SpeedInsights />
         {process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN ? (
