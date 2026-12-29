@@ -4,6 +4,7 @@ import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { FulfillmentRow } from '@/lib/supabase/types';
+import { JOBS_PLAN } from '@/config/brand';
 import LinkedIn from './LinkedIn';
 import { post, resumeName, type MissingStep, type PortalData } from './shared';
 import TagInput from './TagInput';
@@ -78,7 +79,9 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
       experience_years: f.get('years'),
       excluded_companies: excluded,
       answers: {
+        apply_ok: f.get('applyOk') === 'on',
         notice_period: f.get('notice'),
+        current_ctc: f.get('salaryNow'),
         expected_ctc: f.get('salary'),
         phone: f.get('phone'),
         linkedin: f.get('linkedin'),
@@ -130,6 +133,12 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
         <input id="st-notice" name="notice" maxLength={80} placeholder="Immediately, or 30 days" defaultValue={c.answers.notice_period} />
       </div>
       <div className="field">
+        <label htmlFor="st-now">
+          Salary now <em>(optional)</em>
+        </label>
+        <input id="st-now" name="salaryNow" maxLength={80} placeholder="3.5 lakh a year" defaultValue={c.answers.current_ctc} />
+      </div>
+      <div className="field">
         <label htmlFor="st-salary">Expected salary</label>
         <input id="st-salary" name="salary" maxLength={80} placeholder="4 to 6 lakh a year" defaultValue={c.answers.expected_ctc} />
       </div>
@@ -147,6 +156,20 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
         </label>
         <input id="st-web" name="portfolio" type="url" inputMode="url" maxLength={300} placeholder="github.com/yourname" defaultValue={c.answers.portfolio} />
       </div>
+      {data.isBundle ? (
+        <>
+          <div className="pt-formhead full">
+            <h3>May we apply for you?</h3>
+            <p>
+              A person from our team applies to up to {JOBS_PLAN.applications} openings that fit you. They use your approved resume and only the answers above. We never ask for a password, so posts that need your own account stay on your list for you.
+            </p>
+          </div>
+          <label className="pt-check full">
+            <input type="checkbox" name="applyOk" defaultChecked={!!c.answers.apply_ok} />
+            <span>Yes, Flowmanic may send my resume, contact details and these answers to employers for me. I can take this back here at any time.</span>
+          </label>
+        </>
+      ) : null}
       {error ? (
         <div className="notice-box is-err full" role="alert">
           {error}

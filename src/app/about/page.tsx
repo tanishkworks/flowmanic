@@ -40,7 +40,7 @@ function CareersAbout() {
           <p>
             {brand.name} rewrites resumes for people in India, from a first job to a senior one, so hiring software can read
             the file and it says what you did. We are not a recruiter or a placement agency. {applicationsOpen
-              ? 'We also write your LinkedIn headline and About, and list open jobs that fit you for 30 days.'
+              ? 'We also write your LinkedIn headline and About, list openings that fit you for 30 days, and apply to some of them for you if you allow it.'
               : 'Later we plan to add a list of open jobs that fit your resume; that part is not open.'}
           </p>
 

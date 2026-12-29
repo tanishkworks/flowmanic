@@ -106,7 +106,7 @@ function Row({ a, tools }: { a: PortalApplication; tools: PortalTools }) {
             ) : null}
             {a.status === 'failed' ? <p>This email could not be sent. The company did not receive it.</p> : null}
             <p className="pt-hint">
-              {[a.location, a.via === 'Email' ? 'Sent by email' : 'You applied on the job site', a.date ? fmtDateTime(a.date) : ''].filter(Boolean).join('. ')}
+              {[a.location, a.via === 'Email' ? 'Sent by email' : a.via === 'Flowmanic' ? 'We applied for you' : 'You applied on the job site', a.date ? fmtDateTime(a.date) : ''].filter(Boolean).join('. ')}
             </p>
             {isAdzuna(a.source) ? <Adzuna /> : null}
             {a.url ? (

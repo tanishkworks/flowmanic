@@ -183,7 +183,7 @@
 .plan--main .plan-name p { font-size: 21px; margin-top: 16px; }
 .plan--main .plan-price strong { font-size: clamp(64px, 7vw, 108px); line-height: 0.88; }
 .plan--main .plan-buy { align-self: end; }
-.plan-clip { position: absolute; right: 7%; top: -86px; width: 190px; height: auto; pointer-events: none; }
+.plan-clip { position: absolute; right: 7%; top: -110px; width: 190px; height: auto; pointer-events: none; }
 .plan--free::after { content: ''; position: absolute; right: -22px; top: 54px; width: 62px; height: 22px; background: var(--orange); box-shadow: 3px 5px 6px -1px rgba(40, 44, 48, 0.35); transform: rotate(-3deg); }
 .plan--soon { background: #f4f3ef; }
 .plan-row { grid-column: 1 / -1; }
@@ -195,7 +195,7 @@
   .sheets { margin-top: 84px; }
   .plan { padding: 30px 24px; }
   .plan--main { padding-top: 74px; gap: 28px; }
-  .plan-clip { width: 138px; top: -64px; }
+  .plan-clip { width: 138px; top: -78px; }
   .plan--free::after { right: -8px; top: 34px; }
   .plan-row { grid-column: 1; }
   .tracker-page table { transform: rotateX(6deg) rotateY(-6deg); font-size: 16px; }

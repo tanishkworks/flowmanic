@@ -16,7 +16,7 @@ import {
   type PortalReply,
 } from '@/components/portal/shared';
 import type { FulfillmentRow, IntakeData, JobApplicationRow } from '@/lib/supabase/types';
-import { companyKey, type Campaign, type CampaignAnswers, type CampaignStatus, type GmailStatus, type Job, type JobMatch, type MatchOutcome } from './types';
+import { BY_TEAM, companyKey, type Campaign, type CampaignAnswers, type CampaignStatus, type GmailStatus, type Job, type JobMatch, type MatchOutcome } from './types';
 import { logError } from '@/lib/log';
 
 type Db = NonNullable<ReturnType<typeof createAdminSupabase>>;
@@ -104,7 +104,9 @@ export function parsePreferences(body: Record<string, unknown>): Preferences {
     experience_years: Math.round(years * 10) / 10,
     excluded_companies: cleanList(body.excluded_companies, 50),
     answers: {
+      apply_ok: a.apply_ok === true ? new Date().toISOString() : '',
       notice_period: text(a.notice_period, 80),
+      current_ctc: text(a.current_ctc, 80),
       expected_ctc: text(a.expected_ctc, 80),
       phone,
       linkedin: cleanUrl(a.linkedin, 'LinkedIn', true),
@@ -242,6 +244,8 @@ async function ownCampaign(userId: string, campaignId: string, open = true): Pro
 export async function savePreferences(userId: string, campaignId: string, body: Record<string, unknown>) {
   const c = await ownCampaign(userId, campaignId);
   const p = parsePreferences(body);
+  // The first yes keeps its date
+  if (p.answers.apply_ok && c.answers?.apply_ok) p.answers.apply_ok = c.answers.apply_ok;
   const admin = db();
   must(
     await admin
@@ -505,7 +509,7 @@ export async function markReplyRead(userId: string, replyId: string) {
 /* ---------- reading everything the portal shows ---------- */
 
 const JOB_FIELDS = 'job:jobs(title,company,location,remote,apply_url,source)';
-type MatchRow = Pick<JobMatch, 'id' | 'channel' | 'status' | 'outcome' | 'sent_at' | 'claimed_at' | 'created_at' | 'to_email' | 'subject'> & { job: PortalJob };
+type MatchRow = Pick<JobMatch, 'id' | 'channel' | 'status' | 'outcome' | 'sent_at' | 'claimed_at' | 'created_at' | 'to_email' | 'subject' | 'error'> & { job: PortalJob };
 
 /** Every match that left, or failed to. Read in pages because the database returns at most 1000 rows at a time. */
 async function sentMatches(admin: Db, campaignId: string): Promise<MatchRow[]> {
@@ -514,7 +518,7 @@ async function sentMatches(admin: Db, campaignId: string): Promise<MatchRow[]> {
     const rows = must(
       await admin
         .from('job_matches')
-        .select(`id,channel,status,outcome,sent_at,claimed_at,created_at,to_email,subject,${JOB_FIELDS}`)
+        .select(`id,channel,status,outcome,sent_at,claimed_at,created_at,to_email,subject,error,${JOB_FIELDS}`)
         .eq('campaign_id', campaignId)
         .in('status', ['sending', 'sent', 'applied', 'failed'])
         .order('sent_at', { ascending: false, nullsFirst: true })
@@ -556,7 +560,7 @@ function toApplications(matches: MatchRow[], log: JobApplicationRow[]): PortalAp
       channel: m.channel,
       status: m.status,
       outcome: m.outcome,
-      via: m.channel === 'email' ? 'Email' : 'Job site',
+      via: m.channel === 'email' ? 'Email' : m.error === BY_TEAM ? 'Flowmanic' : 'Job site',
       date: m.sent_at || m.claimed_at || m.created_at,
       company: m.job.company,
       title: m.job.title,

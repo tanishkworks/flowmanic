@@ -7,10 +7,11 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useSt
 import { betterLines, checkResume, matchJob, openResume, rowsOf, type DrawPage, type Finding, type Group, type OpenedResume, type Report, type Row } from '@/lib/resume-check';
 import { keepResume, takeResume } from '@/lib/resume-check/keep';
 import { count } from '@/lib/count';
-import { brand, formatInr, planMap } from '@/config/brand';
+import { applicationsOpen, brand, formatInr, mainPlan } from '@/config/brand';
 import s from './ResumeCheck.module.css';
 
-const PRICE = formatInr(planMap.resume_remake.priceInr);
+/** The new plan's price depends on how many people bought it, so here it is only named. */
+const OFFER = applicationsOpen ? 'the resume, LinkedIn and jobs plan' : `the full rewrite, ${formatInr(mainPlan.priceInr)}`;
 const MAX_BYTES = 5 * 1024 * 1024;
 const SAMPLE = '/sample-resume.pdf';
 const GROUP_TITLE: Record<Group, string> = { reading: 'Reading the file', details: 'Finding your details', wording: 'Wording' };
@@ -690,11 +691,11 @@ function Offer({ report, checkoutOpen }: { report: Report; checkoutOpen: boolean
       <h2>{clean ? 'You may not need us' : 'Fix it yourself, or have it rewritten'}</h2>
       <p>
         {clean
-          ? `These checks cover layout, details and basic wording. If you want each line rewritten for one role, the full rewrite is ${PRICE}.`
-          : `You can fix all of it yourself in Word for free, then check it here again. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
+          ? `These checks cover layout, details and basic wording. If you want each line rewritten for one role, that is ${OFFER}.`
+          : `You can fix all of it yourself in Word for free, then check it here again. If you would rather not, we do it for you within 48 hours of your payment being confirmed. That is ${OFFER}.`}
       </p>
       {checkoutOpen ? (
-        <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => count('rewrite_button_pressed')}>
+        <Link className="btn btn-black" href={`/checkout/${mainPlan.slug}`} onClick={() => count('rewrite_button_pressed')}>
           Get my resume rewritten
         </Link>
       ) : (

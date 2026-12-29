@@ -25,13 +25,13 @@ export default function TermsPage() {
           <h2>1. What we sell</h2>
           <p>
             {applicationsOpen
-              ? `We sell one plan. It costs ${formatInr(LAUNCH.price)} for the first ${LAUNCH.buyers} paid orders and ${formatInr(LAUNCH.after)} after that. We rewrite the text and layout of your resume and give you a PDF and a Word file, with one round of changes within 7 days. We write a new LinkedIn headline and About section for you to paste in. Then we list matched jobs for ${JOBS_PLAN.days} days.`
+              ? `We sell one plan. It costs ${formatInr(LAUNCH.price)} for the first ${LAUNCH.buyers} paid orders and ${formatInr(LAUNCH.after)} after that. We rewrite the text and layout of your resume and give you a PDF and a Word file, with one round of changes within 7 days. We write a new LinkedIn headline and About section for you to paste in. Then we list matched jobs and internships for ${JOBS_PLAN.days} days and, if you allow it, apply to up to ${JOBS_PLAN.applications} openings for you.`
               : `We sell one service: a resume rewrite for ${formatInr(mainPlan.priceInr)}. We rewrite the text and layout of your resume and give you a PDF and a Word file, with one round of changes within 7 days.`}{' '}
             We also have a free resume check. It shows a score without an account, and the full result after you sign in.
           </p>
           <p>
             {brand.name} is a writing{applicationsOpen ? ' and job search' : ''} service. We are not a recruiter or a placement agency, we do not act for
-            employers, and we do not apply to jobs for you.
+            employers, {applicationsOpen ? 'and we apply to jobs for you only with your permission' : 'and we do not apply to jobs for you'}.
           </p>
 
           <h2 id="delivery">2. How and when we deliver</h2>
@@ -72,7 +72,9 @@ export default function TermsPage() {
 
           <h2>5. What you do with your resume</h2>
           <p>
-            You decide where to send your resume and you send it yourself. {brand.name} does not contact employers for you.
+            {applicationsOpen
+              ? `If you tick the permission in your dashboard, a person from our team applies to openings that fit the roles and cities you chose. They send the resume you approved, your contact details and the answers you gave, in your name. We send up to ${JOBS_PLAN.applications} applications in your ${JOBS_PLAN.days} days; it can be fewer when few openings fit. We do not make accounts for you, use your passwords or enter one-time codes, so posts that need those stay on your list for you. You can take the permission back in the dashboard at any time. Applications already sent cannot be taken back. You decide about everything else you do with your resume.`
+              : `You decide where to send your resume and you send it yourself. ${brand.name} does not contact employers for you.`}
           </p>
 
           <h2>6. Prices and payment</h2>

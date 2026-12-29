@@ -2,7 +2,7 @@ import Link from 'next/link';
 import SheetTilt from '@/components/SheetTilt';
 import Film from '@/components/film/Film';
 import type { LaunchPrice } from '@/lib/payments/launch';
-import { applicationsOpen, brand, careersFaqs, formatInr, isPlanOpen, LAUNCH, mainPlan, planMap, trackerPreviewRows, type PlanConfig } from '@/config/brand';
+import { applicationsOpen, brand, careersFaqs, formatInr, isPlanOpen, JOBS_PLAN, LAUNCH, mainPlan, planMap, trackerPreviewRows, type PlanConfig } from '@/config/brand';
 
 /** Where every "check my resume" button on this page goes. */
 const CHECK_HREF = '/resume-check';
@@ -77,7 +77,7 @@ export default function CareersHome({ checkoutOpen, launch }: CareersHomeProps) 
             <h1>We rewrite your resume so hiring software can read it.</h1>
             <p>
               Many companies run resumes through software before a person opens them. Check yours free in a few seconds. If
-              it needs work, we rewrite every line for the job you want, whether it is your first or your tenth{applicationsOpen ? ', and then find open jobs that fit it' : `, for ${formatInr(mainPlan.priceInr)}`}.
+              it needs work, we rewrite every line for the job or internship you want, whether it is your first or your tenth{applicationsOpen ? ', find openings that fit it and apply for you' : `, for ${formatInr(mainPlan.priceInr)}`}.
               {checkoutOpen ? '' : ' Orders open soon.'}
             </p>
             <div className="btn-row">
@@ -129,10 +129,11 @@ export default function CareersHome({ checkoutOpen, launch }: CareersHomeProps) 
 
         <div className="beat">
           <div className="beat-copy">
-            <h2>You press Apply</h2>
+            <h2>We apply for you</h2>
             {applicationsOpen ? null : <p className="beat-soon">This part is not open yet.</p>}
             <p>
-              For each match you get the link and your answers, ready to paste. You open it, check it and press Apply.
+              With your permission, a person sends up to {JOBS_PLAN.applications} applications with your new resume, for jobs or internships. The other openings
+              stay on your list, with a link to each.
             </p>
             <p className="beat-note">Companies decide who they call. We cannot promise a reply or an interview.</p>
           </div>

@@ -466,5 +466,7 @@ test('rules alone: a nurse is not offered clinical marketing', async () => {
     ['Mechanical Engineer', 'Senior Mechanical Design Engineer', true],
     ['Accountant', 'Internal Audit Manager', true],
     ['Backend Developer', 'Member of Technical Staff', true],
+    ['Accountant', 'Key Accounts Manager II', false],
+    ['Accountant', 'Accounts Executive', true],
   ] as const) assert.equal(clearlyFits([role], title), yes, `${role}: ${title}`);
 });

@@ -6,7 +6,13 @@ export type MatchStatus = 'found' | 'ready' | 'sending' | 'sent' | 'applied' | '
 export type MatchOutcome = 'none' | 'replied' | 'interview' | 'rejected' | 'bounced';
 export type ReplyKind = 'reply' | 'auto' | 'bounce' | 'optout';
 
+/** Written in `error` of a link job: who applied, or that we leave it to the customer. They never see these words. */
+export const BY_TEAM = 'applied_by_team';
+export const LEFT = 'left_to_customer';
+
 export interface CampaignAnswers {
+  /** When the customer allowed us to apply for them. Empty when they did not, or took it back. */
+  apply_ok?: string;
   notice_period?: string;
   current_ctc?: string;
   expected_ctc?: string;
