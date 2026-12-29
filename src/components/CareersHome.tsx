@@ -215,7 +215,7 @@ export default function CareersHome({ checkoutOpen, launch }: CareersHomeProps) 
       <section className="last">
         <div className="wrap">
             <h2>Start with the free check</h2>
-            <p>Pick your resume file. You get a score, the lines to fix marked on your own page, and a match with any job post. No account needed.</p>
+            <p>Pick your resume file. You get a score and two of your own lines rewritten. Sign in free to see every fix and compare it with any job post.</p>
             <Link className="btn btn-black btn-lg" href={CHECK_HREF}>
               Check my resume free
             </Link>

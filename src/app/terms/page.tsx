@@ -27,7 +27,7 @@ export default function TermsPage() {
             {applicationsOpen
               ? `We sell one plan. It costs ${formatInr(LAUNCH.price)} for the first ${LAUNCH.buyers} paid orders and ${formatInr(LAUNCH.after)} after that. We rewrite the text and layout of your resume and give you a PDF and a Word file, with one round of changes within 7 days. We write a new LinkedIn headline and About section for you to paste in. Then we list matched jobs for ${JOBS_PLAN.days} days.`
               : `We sell one service: a resume rewrite for ${formatInr(mainPlan.priceInr)}. We rewrite the text and layout of your resume and give you a PDF and a Word file, with one round of changes within 7 days.`}{' '}
-            We also have a free resume check, which needs no account.
+            We also have a free resume check. It shows a score without an account, and the full result after you sign in.
           </p>
           <p>
             {brand.name} is a writing{applicationsOpen ? ' and job search' : ''} service. We are not a recruiter or a placement agency, we do not act for

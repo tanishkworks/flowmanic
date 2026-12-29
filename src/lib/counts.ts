@@ -8,6 +8,8 @@ export const COUNTED = {
   visit_instagram: 'Visits from Instagram',
   resume_check_finished: 'Resume checks finished',
   resume_check_sample: 'Sample resume tried',
+  check_unlock_pressed: 'Pressed unlock on a check',
+  check_unlocked: 'Full results opened by signing in',
   job_match_used: 'Compared with a job post',
   rewrite_button_pressed: 'Rewrite button pressed',
 } as const;

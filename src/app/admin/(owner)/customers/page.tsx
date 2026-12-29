@@ -13,6 +13,7 @@ const SHOWS: { key: Show; label: string }[] = [
   { key: 'all', label: 'Everyone' },
   { key: 'paid', label: 'Paid' },
   { key: 'never', label: 'Never ordered' },
+  { key: 'contact', label: 'Said yes to contact' },
 ];
 const dayYear = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const text = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
@@ -37,6 +38,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <h1>Customers</h1>
           <p>Everyone who made an account, newest first. Your own account is not listed. Open a person to see their orders or write to them.</p>
         </div>
+        <a className="btn btn-ghost" href="/api/admin/customers/contacts" download>
+          Download contacts
+        </a>
       </header>
 
       <div className={s.tools}>
@@ -84,6 +88,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   <tr>
                     <th scope="col">Customer</th>
                     <th scope="col">Joined</th>
+                    <th scope="col">Resume check</th>
                     <th scope="col">Orders</th>
                     <th scope="col">Paid</th>
                     <th scope="col">Open now</th>
@@ -104,6 +109,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   ? 'People appear here once a payment of theirs is approved.'
                   : show === 'never'
                     ? 'People who make an account but never place an order appear here.'
+                    : show === 'contact'
+                      ? 'People appear here when they tick the box that lets you contact them.'
                     : 'Customers appear here as soon as they make an account on the site.'}
             </p>
           )}
@@ -141,6 +148,10 @@ function Line({ c }: { c: CustomerLine }) {
         <small>{c.email || 'No email address'}</small>
       </td>
       <td data-label="Joined">{dayYear(c.created_at)}</td>
+      <td data-label="Resume check">
+        <span>{c.lead?.score === undefined ? 'None' : `${c.lead.score} of 100`}</span>
+        <small>{c.lead?.contact ? 'May contact' : 'No permission to contact'}</small>
+      </td>
       <td data-label="Orders">
         <span>{c.orders}</span>
         {c.trials > 0 && <small>and {c.trials} trial</small>}

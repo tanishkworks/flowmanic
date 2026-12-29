@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         </h1>
         <div className="prose-block">
           <p>
-            Last updated: 28 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
+            Last updated: 29 December 2026. This page explains what {brand.name} ({brand.domain}) stores, why, and who
             else handles it. Questions go to {mail}.
           </p>
 
@@ -36,13 +36,22 @@ export default function PrivacyPage() {
               Orders and payment references. You pay by UPI: we keep the payment reference and any screenshot you send.
               We never see your full card number, card PIN or UPI PIN.
             </li>
+            <li>
+              If you sign in to see your full resume check: your score, the date, and whether you said we may contact you. The resume
+              you check is not sent to us. While you sign in it waits in your own browser&rsquo;s storage. It is deleted from there when your
+              result opens, or the next time the check page is opened after an hour.
+            </li>
             <li>Daily totals of visits, resume checks and button presses. They are numbers only and do not say who you are.</li>
           </ul>
 
           <h2>2. What we use it for</h2>
           <p>
             To rewrite your resume, take payment and answer your
-            questions. We do not sell your data or use it for advertising.
+            questions. We do not sell your data.
+          </p>
+          <p>
+            We write to you about jobs, resume help and offers only if you ticked the box that allows it. The box is optional. To stop,
+            untick it under your resume check result, or write to {mail}. We still send messages about your account and orders.
           </p>
 
           <h2>3. AI</h2>

@@ -28,6 +28,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
   );
   const [message, setMessage] = useState('');
 
+  // Someone who came here from a resume check wants their result, so ask for as little as possible
+  const fromCheck = nextPath === '/resume-check';
   const configured = isSupabaseConfigured();
 
   // ?google=1 shows the button for a try before it is switched on for everyone
@@ -75,7 +77,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
           router.refresh();
           return;
         }
-        setMessage('Check your email and press the link to confirm it. It comes from Flowmanic and may be in spam. Already have an account with this email? Sign in instead.');
+        setMessage('Check your email and press the link to confirm it. It comes from Flowmanic and may be in spam. Open it on this same device. Already have an account with this email? Sign in instead.');
       } else if (mode === 'update') {
         const { error: err } = await supabase.auth.updateUser({ password });
         if (err) {
@@ -110,7 +112,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
           ? 'Set New Password'
           : 'Reset your password';
   const subtitle =
-    mode === 'login'
+    fromCheck && (mode === 'login' || mode === 'signup')
+      ? 'It is free. Your full resume result opens right after this.'
+      : mode === 'login'
       ? 'See your resume report, your files and your orders.'
       : mode === 'signup'
         ? 'You need an account so your resume and report stay private to you.'
@@ -150,11 +154,11 @@ export default function AuthForm({ mode }: AuthFormProps) {
               />
             </div>
             <div className="field full">
-              <label htmlFor="auth-wa">WhatsApp number</label>
+              <label htmlFor="auth-wa">WhatsApp number{fromCheck ? ' (optional)' : ''}</label>
               <input
                 id="auth-wa"
                 type="tel"
-                required
+                required={!fromCheck}
                 placeholder="+91 98765 43210"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
