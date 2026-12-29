@@ -39,7 +39,7 @@ export default function Page() {
           doesn&rsquo;t. Use only numbers you can explain in an interview.
         </p>
         <p>
-          Steps 1, 2 and 4 are in our <Link href="/resume-check">free resume check</Link>, with no account. It gives a score
+          Steps 1, 2 and 4 are in our <Link href="/resume-check">free resume check</Link>. Sign in free to see them all. It gives a score
           too, and the same warning applies: it counts only our own checks, and no company sees it. Use it to find what to
           fix.
         </p>

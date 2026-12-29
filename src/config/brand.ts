@@ -29,7 +29,7 @@ export const brand = {
   tagline: 'Resumes that hiring software can read',
   shortTagline: 'We rewrite your resume so hiring software can read it.',
   description:
-    'We rewrite your resume so hiring software can read it. For freshers in India, ₹499. Start with the free check: no account, no upload.',
+    'We rewrite your resume so hiring software can read it. For freshers in India, ₹499. Start with the free check: your file is never uploaded.',
   supportEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@flowmanic.tech',
   /** Empty until NEXT_PUBLIC_SUPPORT_WHATSAPP is set. WhatsApp buttons stay hidden while empty. */
   supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '',
@@ -79,10 +79,10 @@ export const plans: PlanConfig[] = [
     ctaLabel: 'Check my resume',
     applicationsTarget: 0,
     features: [
-      'A score out of 100, with every check shown',
-      'The lines to fix, marked on your own page',
+      'A score out of 100 and two of your lines rewritten, before you sign in',
+      'Every line to fix, marked on your own page, once you sign in free',
       'A skills match with any job post',
-      'No account, and your file is never uploaded',
+      'Your file is never uploaded',
     ],
   },
   {

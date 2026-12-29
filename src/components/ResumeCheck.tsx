@@ -2,8 +2,10 @@
 
 import { track } from '@vercel/analytics';
 import Link from 'next/link';
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
-import { checkResume, matchJob, openResume, rowsOf, type DrawPage, type Finding, type Group, type OpenedResume, type Report, type Row } from '@/lib/resume-check';
+import { useRouter } from 'next/navigation';
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
+import { betterLines, checkResume, matchJob, openResume, rowsOf, type DrawPage, type Finding, type Group, type OpenedResume, type Report, type Row } from '@/lib/resume-check';
+import { keepResume, takeResume } from '@/lib/resume-check/keep';
 import { count } from '@/lib/count';
 import { brand, formatInr, planMap } from '@/config/brand';
 import s from './ResumeCheck.module.css';
@@ -21,7 +23,21 @@ function verdict(r: Report): string {
   return 'Do not send this one yet';
 }
 
-export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean }) {
+/** Set in this tab when someone goes off to sign in, so coming back with the Back button shows their result again */
+const LEFT = 'fm_check_left';
+
+/** Saves the score or the contact answer. Returns the saved answer, 'out' when nobody is signed in, or null when it failed. */
+async function saveLead(body: { score?: number; contact?: boolean }): Promise<boolean | 'out' | null> {
+  try {
+    const res = await fetch('/api/resume-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (res.status === 401) return 'out';
+    return res.ok ? ((await res.json()) as { contact: boolean }).contact : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function ResumeCheck({ checkoutOpen, signIn }: { checkoutOpen: boolean; signIn: boolean }) {
   const fileId = useId();
   const [opened, setOpened] = useState<OpenedResume | null>(null);
   const [name, setName] = useState('');
@@ -31,7 +47,69 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
   const [error, setError] = useState('');
   const [active, setActive] = useState<string | null>(null);
   const results = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const file = useRef<{ name: string; bytes: ArrayBuffer } | null>(null);
+  const [sample, setSample] = useState(false);
+  /** Unknown until the browser has looked for a sign-in. With sign-in switched off, everything is open to everyone. */
+  const [signedIn, setSignedIn] = useState<boolean | null>(signIn ? null : true);
+  const [contact, setContact] = useState(false);
+  const started = useRef(false);
   const report = useMemo(() => (opened ? checkResume(opened.resume) : null), [opened]);
+
+  const read = useCallback(async (bytes: ArrayBuffer, fileName: string) => {
+    // The reader may use up the bytes it is given, so it gets its own copy
+    const next = await openResume(new Uint8Array(bytes.slice(0)), fileName);
+    file.current = { name: fileName, bytes };
+    return next;
+  }, []);
+
+  // On arrival: is someone signed in, and did they leave a resume here on their way to sign in?
+  useEffect(() => {
+    if (!signIn || started.current) return;
+    started.current = true;
+    (async () => {
+      const { createClient } = await import('@/lib/supabase/client');
+      const session = await createClient()?.auth.getSession().catch(() => null);
+      const inside = Boolean(session?.data.session);
+      setSignedIn(inside);
+      const left = sessionStorage.getItem(LEFT);
+      sessionStorage.removeItem(LEFT);
+      // Not signed in and not coming back: this may be another person on a shared computer, so nothing is shown
+      const kept = await takeResume(!inside && !left);
+      if (!kept) return;
+      setBusy(true);
+      const next = await read(kept.bytes, kept.name);
+      setContact(kept.contact);
+      setSample(false);
+      setName(kept.name);
+      setOpened(next);
+      if (!inside) return;
+      count('check_unlocked');
+      const result = checkResume(next.resume);
+      void save({ score: result.score, ...(kept.contact && { contact: true }) });
+    })()
+      .catch(() => setSignedIn((x) => x ?? false))
+      .finally(() => setBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signIn, read]);
+
+  async function save(body: { score?: number; contact?: boolean }): Promise<boolean> {
+    const saved = await saveLead(body);
+    if (saved === 'out') setSignedIn(false);
+    if (typeof saved === 'boolean') setContact(saved);
+    return typeof saved === 'boolean';
+  }
+
+  async function unlock(to: 'signup' | 'login') {
+    count('check_unlock_pressed');
+    if (file.current) await keepResume({ ...file.current, contact });
+    try {
+      sessionStorage.setItem(LEFT, '1');
+    } catch {
+      /* only the Back button loses out */
+    }
+    router.push(`/${to}?next=/resume-check`);
+  }
 
   async function check(file: File, sample = false) {
     setError('');
@@ -45,12 +123,14 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
     }
     setBusy(true);
     try {
-      const next = await openResume(new Uint8Array(await file.arrayBuffer()), file.name);
+      const next = await read(await file.arrayBuffer(), file.name);
       setBefore(report && name !== 'Sample resume' && !sample ? report.score : null);
+      setSample(sample);
       setOpened(next);
       setName(sample ? 'Sample resume' : file.name);
       setActive(null);
       count(sample ? 'resume_check_sample' : 'resume_check_finished');
+      if (signIn && signedIn && !sample) void save({ score: checkResume(next.resume).score });
     } catch {
       setError('We could not open this file. If it has a password, remove it. Otherwise export the resume again and retry.');
     } finally {
@@ -118,6 +198,7 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
         </div>
         <p>
           <span className={s.wide}>Or drop the file here. </span>PDF or Word, up to 5 MB. It is read inside your browser and never uploaded.
+          {signIn && signedIn && !opened ? ' You are signed in, so you will see the full result.' : ''}
         </p>
       </div>
 
@@ -131,9 +212,13 @@ export default function ResumeCheck({ checkoutOpen }: { checkoutOpen: boolean })
               <h2>{report.findings[0].title}</h2>
               <p>{report.findings[0].detail}</p>
             </section>
+          ) : !signedIn && !sample ? (
+            <Preview opened={opened} report={report} contact={contact} setContact={setContact} unlock={unlock} />
           ) : (
             <Full key={`${name}${opened.resume.file?.bytes}`} opened={opened} report={report} active={active} setActive={setActive} />
           )}
+          {signIn && signedIn && !sample ? <ContactSheet contact={contact} save={(yes) => save({ contact: yes })} /> : null}
+          {sample && signIn ? <p className={s.sampleNote}>This is a made-up resume, shown in full. Choose your own above to get your score.</p> : null}
           <Offer report={report} checkoutOpen={checkoutOpen} />
         </div>
       ) : null}
@@ -173,6 +258,104 @@ function ScoreSheet({ report, name, before }: { report: Report; name: string; be
           software may work differently.
         </p>
       </div>
+    </section>
+  );
+}
+
+/** What everyone sees: two of their own lines made better, and what signing in opens. */
+function Preview({ opened, report, contact, setContact, unlock }: { opened: OpenedResume; report: Report; contact: boolean; setContact: (yes: boolean) => void; unlock: (to: 'signup' | 'login') => Promise<void> }) {
+  const lines = useMemo(() => betterLines(opened.resume, report), [opened, report]);
+  const todo = report.findings.filter((f) => f.level !== 'ok');
+  const [going, setGoing] = useState(false);
+  const first = todo[0];
+  const go = (to: 'signup' | 'login') => {
+    setGoing(true);
+    void unlock(to);
+  };
+  return (
+    <div className={s.pair}>
+      <section className={s.sheet}>
+        {lines.length ? (
+          <>
+            <h2>{lines.length === 1 ? 'One of your lines, rewritten' : 'Two of your lines, rewritten'}</h2>
+            <p>Fill each orange gap with a true fact. Only you know it, and an interviewer may ask.</p>
+            <ol className={s.better}>
+              {lines.map((l) => (
+                <li key={l.before}>
+                  <h3>Now</h3>
+                  <p>{l.before}</p>
+                  <h3>Better</h3>
+                  <p>{l.after.map((p, i) => (typeof p === 'string' ? p : <mark key={i}>{p.gap}</mark>))}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : first ? (
+          <>
+            <h2>Your biggest fix</h2>
+            <h3>{first.title}</h3>
+            <p>{first.detail}</p>
+            {first.examples?.map((x) => <blockquote key={x}>{x}</blockquote>)}
+          </>
+        ) : (
+          <>
+            <h2>Nothing to fix here</h2>
+            <p>We found no problems in our checks. Compare it with a job post before you send it.</p>
+          </>
+        )}
+      </section>
+      <section className={`${s.sheet} ${s.lock}`}>
+        <h2>{todo.length > 1 ? `Sign in to see all ${todo.length} things to fix` : 'Sign in to see the full result'}</h2>
+        <ul>
+          {todo.length ? <li>Every problem, biggest first, with the points it costs you</li> : null}
+          <li>Your own page with the lines marked</li>
+          <li>Which skills in any job post you are missing</li>
+          <li>What hiring software fills in about you</li>
+        </ul>
+        <ContactTick checked={contact} onChange={setContact} />
+        <div className={s.lockRow}>
+          <button type="button" className="btn btn-black btn-lg" disabled={going} onClick={() => go('signup')}>
+            {going ? 'Opening…' : 'Unlock it free'}
+          </button>
+          <button type="button" className={s.link} disabled={going} onClick={() => go('login')}>
+            I have an account
+          </button>
+        </div>
+        <p className={s.small}>
+          We save your name, email and score. Your resume stays on this device. <Link href="/privacy">Privacy policy</Link>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function ContactTick({ checked, onChange, disabled }: { checked: boolean; onChange: (yes: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className={s.tick}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        Flowmanic may email or WhatsApp me about jobs, resume help and offers. <small>Optional. You get the full result either way.</small>
+      </span>
+    </label>
+  );
+}
+
+/** Taking permission back is as easy as giving it. */
+function ContactSheet({ contact, save }: { contact: boolean; save: (yes: boolean) => Promise<boolean> }) {
+  const [state, setState] = useState<'' | 'busy' | 'done' | 'no'>('');
+  return (
+    <section className={s.sheet} aria-label="Hearing from us">
+      <ContactTick
+        checked={contact}
+        disabled={state === 'busy'}
+        onChange={async (yes) => {
+          setState('busy');
+          setState((await save(yes)) ? 'done' : 'no');
+        }}
+      />
+      <p className={s.small} role="status">
+        {state === 'done' ? (contact ? 'Saved. Untick it any time to stop.' : 'Saved. We will not contact you about offers.') : state === 'no' ? 'That was not saved. Please try again.' : ''}
+      </p>
     </section>
   );
 }
@@ -449,7 +632,7 @@ function JobSheet({ opened }: { opened: OpenedResume }) {
                 ) : null}
                 {m.years ? (
                   <li>
-                    The post asks for {m.years} {m.years === 1 ? 'year' : 'years'} of experience or more. {m.years >= 2 ? 'If you are a fresher, no resume will fix that. Look for posts that take freshers.' : 'Internships may count, so give their dates.'}
+                    The post asks for {m.years} {m.years === 1 ? 'year' : 'years'} of experience or more. {m.years >= 2 ? 'If you have much less, a better resume will not close that gap. Look for posts that ask for what you have.' : 'Internships may count, so give their dates.'}
                   </li>
                 ) : null}
                 {m.degree && !m.degree.found ? <li>It mentions {m.degree.asked}. We did not find one in your resume.</li> : null}
@@ -508,7 +691,7 @@ function Offer({ report, checkoutOpen }: { report: Report; checkoutOpen: boolean
       <p>
         {clean
           ? `These checks cover layout, details and basic wording. If you want each line rewritten for one role, the full rewrite is ${PRICE}.`
-          : `Everything above can be fixed for free in Word, then checked here again. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
+          : `You can fix all of it yourself in Word for free, then check it here again. If you would rather not, we rewrite the whole resume for one role for ${PRICE}, within 48 hours of your payment being confirmed.`}
       </p>
       {checkoutOpen ? (
         <Link className="btn btn-black" href="/checkout/resume_remake" onClick={() => count('rewrite_button_pressed')}>
