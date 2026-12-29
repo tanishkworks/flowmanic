@@ -89,45 +89,8 @@ Do these in order. "Settings" below means the environment variables of your host
 
 **8. The scheduler**
 
-- Make a secret: run `select encode(extensions.gen_random_bytes(32), 'hex');` in the Supabase SQL editor. Save the result as `CRON_SECRET` in the settings and deploy.
-- In the SQL editor, put the same secret and your site address into this and run it once:
-
-```sql
-create extension if not exists pg_cron with schema pg_catalog;
-create extension if not exists pg_net with schema extensions;
-
--- Kept encrypted in Supabase Vault
-select vault.create_secret('PASTE-YOUR-CRON-SECRET', 'flowmanic_cron_secret');
-select vault.create_secret('https://YOUR-SITE', 'flowmanic_site_url');
-
--- Sends emails: every 10 minutes
-select cron.schedule('flowmanic-send', '*/10 * * * *', $$
-  select net.http_get(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'flowmanic_site_url') || '/api/cron/send',
-    headers := jsonb_build_object('Authorization',
-      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'flowmanic_cron_secret')),
-    timeout_milliseconds := 60000
-  );
-$$);
-
--- Finds jobs and writes emails: every 30 minutes
-select cron.schedule('flowmanic-jobs', '*/30 * * * *', $$
-  select net.http_get(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'flowmanic_site_url') || '/api/cron/jobs',
-    headers := jsonb_build_object('Authorization',
-      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'flowmanic_cron_secret')),
-    timeout_milliseconds := 300000
-  );
-$$);
-
--- Clears the scheduler's old log once a week
-select cron.schedule('flowmanic-cron-log', '0 20 * * 0', $$
-  delete from cron.job_run_details where end_time < now() - interval '14 days';
-$$);
-```
-
-- After 30 minutes, run `select status_code, error_msg, created from net._http_response order by created desc limit 10;`. You want 200. 401 means the two secrets differ, and 503 means a setting is missing.
-- To change the secret later: `select vault.update_secret((select id from vault.secrets where name = 'flowmanic_cron_secret'), 'NEW-SECRET');` and update `CRON_SECRET` too.
+- Nothing to set up. Vercel starts the job search every hour and the sending every 15 minutes from Monday to Friday in working hours. The times are in `vercel.json`. Only Vercel can call those addresses.
+- `/admin/connections` shows whether the job search ran.
 
 **Backups**
 

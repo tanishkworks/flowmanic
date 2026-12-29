@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
-import { cronAuthError } from '../src/lib/apply/cron-auth';
 import { isGmailConfigured } from '../src/lib/gmail/connection';
 import { open, seal } from '../src/lib/gmail/crypto';
 import { buildMessage, headerText, isPlainAddress, resumeFilename, resumeType } from '../src/lib/gmail/mime';
@@ -174,14 +173,4 @@ test('send results: only clear refusals may be tried again', async () => {
   assert.equal(await thrown(new DOMException('late', 'TimeoutError')), 'unknown');
   assert.equal(await thrown(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } })), 'unknown');
   assert.equal(await thrown(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })), 'not_sent');
-});
-
-test('scheduled routes need the exact secret', () => {
-  const req = (auth?: string) => new Request('http://x/api/cron/send', auth ? { headers: { authorization: auth } } : {});
-  delete process.env.CRON_SECRET;
-  assert.equal(cronAuthError(req('Bearer '))?.status, 503);
-  process.env.CRON_SECRET = 's3cret';
-  assert.equal(cronAuthError(req())?.status, 401);
-  assert.equal(cronAuthError(req('Bearer s3cre'))?.status, 401);
-  assert.equal(cronAuthError(req('Bearer s3cret')), null);
 });
