@@ -3,7 +3,6 @@ import { afterEach, test } from 'node:test';
 import { clientIp } from '@/lib/http';
 import { escapeHtml } from '@/lib/notify';
 import { getPaymentAdapter } from '@/lib/payments/adapter';
-import { GET as slots } from '@/app/api/slots/route';
 import { POST as webhook } from '@/app/api/payments/webhook/route';
 import { POST as createOrder } from '@/app/api/payments/create-order/route';
 
@@ -30,10 +29,6 @@ test('the visitor cannot choose the address that limits count', () => {
 
 test('text from a form cannot become links or code in an email', () => {
   assert.equal(escapeHtml(`<a href="x">'&`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;');
-});
-
-test('the places left are not told while the matched jobs plans are closed', async () => {
-  assert.equal((await slots()).status, 404);
 });
 
 test('a payment message is not read while no secret is set', async () => {

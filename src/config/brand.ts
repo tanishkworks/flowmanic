@@ -47,7 +47,7 @@ export const brand = {
   remakeTurnaroundHours: 48,
   /** How long a person may take to check a UPI payment. */
   paymentCheckHours: 24,
-  /** Checkout pauses at this many undelivered rewrites, so the promised time stays possible. */
+  /** Checkout pauses at this many customers we still owe work: a rewrite, or applications to jobs on their list. */
   openRewriteCap: 5,
   keywords: [
     'Flowmanic',
@@ -61,11 +61,11 @@ export const brand = {
 } as const;
 
 /**
- * Whether the plan with matched jobs is on sale. Until NEXT_PUBLIC_APPLICATIONS_OPEN=true it shows as "Opening soon"
+ * Whether the plan with matched jobs is on sale. With NEXT_PUBLIC_APPLICATIONS_OPEN=false it shows as "Opening soon"
  * and the resume rewrite is sold. Once it is open, it is the only plan, and the rewrite alone can no longer be bought.
  * The server checks this too, so nobody can pay early.
  */
-export const applicationsOpen = process.env.NEXT_PUBLIC_APPLICATIONS_OPEN === 'true';
+export const applicationsOpen = process.env.NEXT_PUBLIC_APPLICATIONS_OPEN !== 'false';
 
 /** Emailing companies for a customer is a separate step from selling matched jobs. Only the server reads this. */
 export const companyEmailsOpen = applicationsOpen && process.env.COMPANY_EMAILS_OPEN === 'true';

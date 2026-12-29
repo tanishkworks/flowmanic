@@ -1,19 +1,15 @@
 # Flowmanic
 
-Flowmanic ([flowmanic.tech](https://flowmanic.tech)) rewrites a candidate's resume so hiring software can read it. A free check shows people what software reads. Finding matched jobs comes later. It is built for Indian freshers and people with 0–2 years of experience.
+Flowmanic ([flowmanic.tech](https://flowmanic.tech)) rewrites a candidate's resume so hiring software can read it. A free check shows people what software reads. It then lists matched openings for 30 days, and a person applies for customers who allow it. It is for everyone looking for a job or internship in India.
 
 ## Plans
 
 | Plan | Price |
 |---|---|
 | Free resume check | ₹0 |
-| Resume rewrite | ₹499 |
-| Matched jobs | ₹199 |
-| Rewrite and matched jobs | ₹599 |
+| Resume, LinkedIn and jobs | ₹999 for the first 50 paid orders, then ₹1,499 |
 
-The two matched jobs plans say "Opening soon" until `NEXT_PUBLIC_APPLICATIONS_OPEN=true`.
-
-Prices live in two places that must match: `src/config/brand.ts` (what the site shows) and the `plans` table in Supabase (what customers are charged). Some page text also mentions prices.
+The price comes from `LAUNCH` in `src/config/brand.ts` and the count of real paid orders, not from the `plans` table. Set `NEXT_PUBLIC_APPLICATIONS_OPEN=false` and deploy to close this plan and sell the ₹499 resume rewrite instead. Checkout pauses at 5 customers we still owe work (`openRewriteCap`).
 
 ## Run it on your computer
 
@@ -105,7 +101,6 @@ Do these in order. "Settings" below means the environment variables of your host
 
 **9. Try it yourself**
 
-- Set `NEXT_PUBLIC_APPLICATIONS_OPEN=true` and deploy.
 - Buy the matched jobs plan with your own account and finish the setup. In `/admin`, import one job that uses a second email address of yours as the application address.
 - Check that the email arrives, answer it, and see the answer in your dashboard and your inbox.
 - Refund the payment in Razorpay and check that the campaign stops.
