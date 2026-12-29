@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkLinkedIn, needsLinkedIn } from '../src/lib/admin/rewrites';
-import { isPlanOpen, LAUNCH, mainPlan, planMap } from '../src/config/brand';
+import { companyEmailsOpen, isPlanOpen, LAUNCH, mainPlan, planMap } from '../src/config/brand';
 import { readyEmail } from '../src/lib/customer-mail';
 import { launchPrice, priceAfter } from '../src/lib/payments/launch';
 import { offerEnded } from '../src/lib/payments/orders';
@@ -44,9 +44,10 @@ test('an unpaid order keeps the first price for one day only', () => {
   assert.equal(offerEnded({ ...o, plan_slug: 'resume_remake' }, later), false);
 });
 
-test('while the new plan is closed, only the rewrite is sold', () => {
-  assert.equal(mainPlan.slug, 'resume_remake');
-  assert.deepEqual(Object.values(planMap).filter(isPlanOpen).map((p) => p.slug), ['free_audit', 'resume_remake']);
+test('only the new plan is sold, and companies are not emailed', () => {
+  assert.equal(mainPlan.slug, LAUNCH.plan);
+  assert.deepEqual(Object.values(planMap).filter(isPlanOpen).map((p) => p.slug), ['free_audit', LAUNCH.plan]);
+  assert.equal(companyEmailsOpen, false);
 });
 
 test('the plan with LinkedIn cannot be finished without both texts', () => {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { brand, LAUNCH } from '@/config/brand';
+import { loadDesk } from '@/lib/apply/desk';
 import { isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, IntakeData, OrderRow, PlanSlug } from '@/lib/supabase/types';
 import { logError } from '@/lib/log';
@@ -70,11 +71,12 @@ export async function openRewrites(admin: SupabaseClient): Promise<number> {
   return paid.filter(real).length + new Set(must<Row & { user_id: string }>(waiting).filter(real).map((o) => o.user_id)).size;
 }
 
-/** True when no more rewrites can be promised in time. A failed read does not close the shop. */
+/** True when no more work can be promised in time. Customers whose jobs wait for us to apply count too. A failed read does not close the shop. */
 export async function rewritesFull(admin: SupabaseClient | null, plan: PlanSlug): Promise<boolean> {
   if (!admin || !REWRITE_PLANS.includes(plan)) return false;
   try {
-    return (await openRewrites(admin)) >= brand.openRewriteCap;
+    const [rewrites, desk] = await Promise.all([openRewrites(admin), plan === LAUNCH.plan ? loadDesk(admin) : []]);
+    return rewrites + desk.filter((c) => c.jobs.length).length >= brand.openRewriteCap;
   } catch (e) {
     logError('orders', 'open rewrites not counted', e);
     return false;
