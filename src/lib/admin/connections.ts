@@ -207,7 +207,7 @@ export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
       effect: 'Starts the job search and the sending on a timer. Without it, nothing runs by itself.',
       state: val(env, 'VERCEL') ? 'set' : 'unknown',
       detail: val(env, 'VERCEL') ? 'Vercel starts the job search every hour.' : 'This copy of the site does not run on Vercel, so nothing starts by itself.',
-      link: { label: 'Open the timer', href: `${VERCEL}/settings/cron-jobs` },
+      link: { label: 'Open the timer', href: `${VERCEL}/observability/schedules` },
     }),
     service({
       id: 'sources', group: 'later', name: 'Job sources',

@@ -89,7 +89,7 @@ Do these in order. "Settings" below means the environment variables of your host
 
 **8. The scheduler**
 
-- Nothing to set up. Vercel starts the job search every hour and the sending every 10 minutes from Monday to Friday in working hours. The times are in `vercel.json`. Only Vercel can call those addresses.
+- Nothing to set up. Vercel starts the job search every hour and the sending every 15 minutes from Monday to Friday in working hours. The times are in `vercel.json`. Only Vercel can call those addresses.
 - `/admin/connections` shows whether the job search ran.
 
 **Backups**

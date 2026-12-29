@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * Called about every 10 minutes. Outside working hours it does nothing.
+ * Called about every 15 minutes. Outside working hours it does nothing.
  * vercel.json makes this address private there, so only Vercel's own scheduler can call it.
  */
 export async function POST() {

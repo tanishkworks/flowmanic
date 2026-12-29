@@ -59,7 +59,7 @@
       "function": "api/cron/jobs"
     },
     "send-applications": {
-      "schedule": "*/10 4-13 * * 1-5",
+      "schedule": "*/15 4-13 * * 1-5",
       "function": "api/cron/send"
     }
   }
