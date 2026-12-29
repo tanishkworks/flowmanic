@@ -27,8 +27,8 @@ export default function TermsPage() {
           <h2>1. What we sell</h2>
           <p>
             We sell one service: a resume rewrite for {formatInr(rewrite.priceInr)}. We rewrite the text and layout of your resume and give
-            you a PDF and a Word file, with one round of changes within 7 days. We also have a free resume check, which
-            needs no account.
+            you a PDF and a Word file, with one round of changes within 7 days. We also have a free resume check. It
+            shows a score without an account, and the full result after you sign in.
           </p>
           <p>
             {brand.name} is a document writing service. We are not a recruiter or a placement agency, we do not act for

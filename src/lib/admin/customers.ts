@@ -1,10 +1,11 @@
 import { isCustomerFile } from '@/lib/admin/rewrites';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readLead, type CheckLead } from '@/lib/check-lead';
 import { incomeInr, isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, OrderRow, ProfileRow } from '@/lib/supabase/types';
 
 export const PER_PAGE = 50;
-export type Show = 'all' | 'paid' | 'never';
+export type Show = 'all' | 'paid' | 'never' | 'contact';
 export const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 
 /* ---------- search ---------- */
@@ -43,6 +44,8 @@ export interface CustomerLine extends Person {
   toCheck: number;
   unpaid: number;
   openWork: WorkBit[];
+  /** Their resume check, once they signed in to see it */
+  lead?: CheckLead;
 }
 
 export function summarise(p: Person, orders: readonly OrderBit[], work: readonly WorkBit[]): CustomerLine {
@@ -74,6 +77,38 @@ export async function everyRow<T>(read: (from: number, to: number) => Page): Pro
   }
 }
 
+/** Resume check scores and contact permission, by customer. They sit in the accounts, which are read 1000 at a time. */
+export async function readLeads(admin: SupabaseClient): Promise<Map<string, CheckLead>> {
+  const leads = new Map<string, CheckLead>();
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(`Reading accounts failed: ${error.message}`);
+    for (const u of data.users) {
+      const lead = readLead(u.app_metadata);
+      if (lead) leads.set(u.id, lead);
+    }
+    if (data.users.length < 1000) return leads;
+  }
+}
+
+/** Everyone who said we may contact them, newest permission first, for a spreadsheet. Nobody else is ever in it. */
+export async function contactRows(admin: SupabaseClient, stamp: (iso: string) => string): Promise<unknown[][]> {
+  const leads = [...(await readLeads(admin))].filter(([, l]) => l.contact).sort((a, b) => (b[1].contact_at ?? '').localeCompare(a[1].contact_at ?? ''));
+  const people = new Map<string, Person>();
+  for (let i = 0; i < leads.length; i += 200) {
+    const { data, error } = await admin.from('profiles').select(PERSON).in('id', leads.slice(i, i + 200).map(([id]) => id)).eq('role', 'user');
+    if (error || !data) throw new Error(`Reading customers failed: ${error?.message || 'no answer'}`);
+    for (const p of data as Person[]) people.set(p.id, p);
+  }
+  return [
+    ['Name', 'Email', 'WhatsApp', 'Resume score', 'Checked (India time)', 'Said yes to contact (India time)'],
+    ...leads.flatMap(([id, l]) => {
+      const p = people.get(id);
+      return p ? [[p.full_name, p.email, p.whatsapp_number, l.score, l.checked_at && stamp(l.checked_at), l.contact_at && stamp(l.contact_at)]] : [];
+    }),
+  ];
+}
+
 const ORDER_BITS = 'id, user_id, status, amount_inr, payment_provider';
 const PERSON = 'id, full_name, email, whatsapp_number, created_at';
 
@@ -85,6 +120,12 @@ export async function listCustomers(admin: SupabaseClient, { q, show, page }: { 
     return filter ? query.or(filter) : query;
   };
   const pageOf = (total: number) => Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / PER_PAGE)));
+
+  // The list still opens without the scores, but a list of who may be contacted must never be a guess
+  const leads = await readLeads(admin).catch((e: unknown) => {
+    if (show === 'contact') throw e;
+    return new Map<string, CheckLead>();
+  });
 
   let total: number;
   let at: number;
@@ -103,13 +144,13 @@ export async function listCustomers(admin: SupabaseClient, { q, show, page }: { 
   } else {
     // Orders sit in another table, so match the two lists here
     const [orders, ids] = await Promise.all([
-      everyRow<OrderBit>((from, to) => admin.from('orders').select(ORDER_BITS, { count: 'exact' }).order('id').range(from, to)),
+      show === 'contact' ? [] : everyRow<OrderBit>((from, to) => admin.from('orders').select(ORDER_BITS, { count: 'exact' }).order('id').range(from, to)),
       everyRow<{ id: string }>((from, to) =>
         people('id, created_at').order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to),
       ),
     ]);
     const having = new Set(orders.filter((o) => show === 'never' || (o.status === 'paid' && !isTrialOrder(o))).map((o) => o.user_id));
-    const hits = ids.filter((p) => having.has(p.id) === (show === 'paid')).map((p) => p.id);
+    const hits = ids.filter((p) => (show === 'contact' ? leads.get(p.id)?.contact : having.has(p.id) === (show === 'paid'))).map((p) => p.id);
     total = hits.length;
     at = pageOf(total);
     const slice = hits.slice((at - 1) * PER_PAGE, at * PER_PAGE);
@@ -135,7 +176,7 @@ export async function listCustomers(admin: SupabaseClient, { q, show, page }: { 
         ),
       ])
     : [[], []];
-  return { total, page: at, lines: rows.map((p) => summarise(p, orders, work)) };
+  return { total, page: at, lines: rows.map((p) => ({ ...summarise(p, orders, work), lead: leads.get(p.id) })) };
 }
 
 /* ---------- resume ---------- */

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import ResumeCheck from '@/components/ResumeCheck';
+import { accountsOpen } from '@/config/siteMode';
 import { isCheckoutOpen } from '@/lib/payments/adapter';
 
 export const metadata: Metadata = {
-  title: 'Free ATS Resume Checker With Score, No Sign-up',
+  title: 'Free ATS Resume Checker With Score',
   description:
-    'Get a score out of 100, see your own resume marked up, and match it with any job post. Free, no sign-up, and your file never leaves your browser.',
+    'Get a score out of 100 and two of your own lines rewritten. Sign in free to see every fix and match any job post. Your file never leaves your browser.',
   alternates: { canonical: '/resume-check' },
 };
 
@@ -26,10 +27,10 @@ export default function ResumeCheckPage() {
           Free ATS resume checker
         </h1>
         <p className="lead" style={{ marginBottom: 36 }}>
-          You get a score, the lines to fix marked on your own page, and a match with any job post. It takes a few seconds
-          and no account.
+          You get a score and two of your own lines rewritten in a few seconds. Sign in free to see every fix on your own
+          page and compare it with any job post.
         </p>
-        <ResumeCheck checkoutOpen={isCheckoutOpen()} />
+        <ResumeCheck checkoutOpen={isCheckoutOpen()} signIn={accountsOpen} />
         <section className="check-covers" aria-labelledby="covers">
           <h2 id="covers">What we check</h2>
           <dl>
