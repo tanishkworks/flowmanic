@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { uploadProblem } from '@/lib/supabase/upload-problem';
-import { applicationsOpen, brand, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
+import { applicationsOpen, brand, EXPERIENCE_LEVELS, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -50,7 +50,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
   const [fullName, setFullName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [targetRole, setTargetRole] = useState('');
-  const [experienceLevel, setExperienceLevel] = useState('Fresher (0 yrs)');
+  const [experienceLevel, setExperienceLevel] = useState('');
   const [locations, setLocations] = useState('Bengaluru, Pune, Remote');
   const [couponCode, setCouponCode] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
@@ -446,7 +446,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
                 id="co-role"
                 type="text"
                 required
-                placeholder="Backend Developer, SDE Intern"
+                placeholder="Accountant, Sales Manager, Backend Developer"
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
               />
@@ -454,11 +454,13 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
 
             <div className="field">
               <label htmlFor="co-exp">Experience</label>
-              <select id="co-exp" value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value)}>
-                <option>Fresher (0 yrs)</option>
-                <option>0–1 year</option>
-                <option>1–2 years</option>
-                <option>2+ years</option>
+              <select id="co-exp" required value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value)}>
+                <option value="" disabled>
+                  Choose
+                </option>
+                {EXPERIENCE_LEVELS.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
               </select>
             </div>
 

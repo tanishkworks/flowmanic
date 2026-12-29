@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { EXPERIENCE_LEVELS } from '../src/config/brand';
 
 // A tiny stand-in for the database API: it answers from a list and remembers every request.
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://db.test';
@@ -72,7 +73,7 @@ describe('what the customer types', () => {
   });
 
   it('never claims more experience than given', () => {
-    assert.deepEqual(['Fresher (0 yrs)', '0–1 year', '1–2 years', '2+ years', ''].map((l) => lib.yearsFromLevel(l)), [0, 0, 1, 2, 0]);
+    assert.deepEqual([...EXPERIENCE_LEVELS, '2+ years', ''].map((l) => lib.yearsFromLevel(l)), [0, 0, 1, 3, 6, 10, 2, 0]);
   });
 });
 

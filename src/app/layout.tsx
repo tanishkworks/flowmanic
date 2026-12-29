@@ -27,7 +27,7 @@ export const metadata: Metadata = isCareersMode()
       formatDetection: { telephone: false, date: false, address: false, email: false },
       metadataBase: new URL(brand.url),
       title: {
-        default: `ATS Resume Rewrite for Freshers in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
+        default: `ATS Resume Rewrite in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
         template: '%s | Flowmanic',
       },
       description: brand.description,

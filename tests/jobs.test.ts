@@ -154,7 +154,7 @@ test('Greenhouse: keeps Indian jobs, drops others and very senior ones', async (
   const { f, urls } = serve({ 'boards/acme/jobs': { jobs: [
     { id: 1, title: 'Support Associate', location: { name: 'Bengaluru, India' }, absolute_url: 'https://x.io/1', content: '&lt;p&gt;0-2 years of experience&lt;/p&gt;', first_published: '2026-12-01T00:00:00Z' },
     { id: 2, title: 'Support Associate', location: { name: 'London' }, absolute_url: 'https://x.io/2', content: '' },
-    { id: 3, title: 'Architect', location: { name: 'Pune' }, absolute_url: 'https://x.io/3', content: '12+ years of experience' },
+    { id: 3, title: 'Architect', location: { name: 'Pune' }, absolute_url: 'https://x.io/3', content: '16+ years of experience' },
     { id: 4, title: 'Join our Talent Community', location: { name: 'Pune' }, absolute_url: 'https://x.io/4', content: '' },
     { id: 5, title: 'Analyst', location: { name: 'Pune' }, absolute_url: 'javascript:alert(1)', content: '' },
   ] } });
@@ -187,7 +187,7 @@ test('SmartRecruiters: reads every page, then the text of one job', async () => 
     'offset=0': { totalFound: 101, content: Array.from({ length: 100 }, (_, i) => post(i)) },
     'offset=100': { totalFound: 101, content: [post(100)] },
     'postings/7': { active: true, postingUrl: 'https://jobs.smartrecruiters.com/acme/7-x', jobAd: { sections: { jobDescription: { text: '<p>Do work</p>' }, qualifications: { text: '1-2 years of experience' } } } },
-    'postings/8': { active: true, jobAd: { sections: { qualifications: { text: '9+ years of experience' } } } },
+    'postings/8': { active: true, jobAd: { sections: { qualifications: { text: '16+ years of experience' } } } },
   });
   const r = await fetchBoard({ ats: 'smartrecruiters', slug: 'acme', name: '' }, f);
   assert.equal(r.jobs.length, 101);
@@ -239,6 +239,10 @@ test('rules: role, city, years, excluded companies, a way to apply', () => {
   assert.equal(ruleScore(wants, job({ location: 'Pune' }), NOW), null);
   assert.equal(ruleScore(wants, job({ min_years: 2 }), NOW), null);
   assert.equal(ruleScore({ ...wants, experience_years: 5 }, job(), NOW), null);
+  const senior = { ...wants, experience_years: 9 };
+  assert.equal(ruleScore(senior, job({ min_years: 1, max_years: null }), NOW), null, 'too junior');
+  assert.ok(ruleScore(senior, job({ min_years: 8, max_years: null }), NOW));
+  assert.ok(ruleScore(senior, job({ min_years: null, max_years: null }), NOW), 'a job that names no years');
   assert.equal(ruleScore(wants, job({ apply_url: null }), NOW), null);
   assert.equal(ruleScore({ ...wants, excluded_companies: ['Paytm'] }, job({ company: 'Paytm Payments', company_key: 'paytmpayments' }), NOW), null);
   assert.equal(isExcluded(['Ola'], { company: 'Olark', company_key: 'olark' }), false);

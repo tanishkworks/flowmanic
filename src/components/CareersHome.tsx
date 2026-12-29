@@ -70,7 +70,7 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
             <h1>We rewrite your resume so hiring software can read it.</h1>
             <p>
               Many companies run resumes through software before a person opens them. Check yours free in a few seconds. If
-              it needs work, we rewrite every line for the job you want, for {formatInr(planMap.resume_remake.priceInr)}.
+              it needs work, we rewrite every line for the job you want, whether it is your first or your tenth, for {formatInr(planMap.resume_remake.priceInr)}.
               {checkoutOpen ? '' : ' Orders open soon.'}
             </p>
             <div className="btn-row">
@@ -97,7 +97,7 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
 
         <div className="beat">
           <div className="beat-copy">
-            <h2>The same internship, rewritten</h2>
+            <h2>The same job, rewritten</h2>
             <p>
               “Worked on backend APIs” becomes: Built 6 <mark>REST endpoints</mark> in <mark>Node.js</mark> and <mark>PostgreSQL</mark> serving 14,000
               requests a day, and cut p95 <mark>response time</mark> from 840 ms to 190 ms.

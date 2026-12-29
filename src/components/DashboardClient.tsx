@@ -11,7 +11,7 @@ import { fmtDate, type PortalApplication, type PortalData } from '@/components/p
 import Today from '@/components/portal/Today';
 import { usePortalTools } from '@/components/portal/tools';
 import { uploadProblem } from '@/lib/supabase/upload-problem';
-import { brand, formatInr, isPlanOpen, planMap } from '@/config/brand';
+import { brand, EXPERIENCE_LEVELS, formatInr, isPlanOpen, planMap } from '@/config/brand';
 import { needsResume } from '@/lib/admin/rewrites';
 import { createClient } from '@/lib/supabase/client';
 import type {
@@ -130,7 +130,7 @@ export default function DashboardClient({
   const [fullName, setFullName] = useState(profile.full_name || '');
   const [whatsapp, setWhatsapp] = useState(profile.whatsapp_number || '');
   const [targetRoles, setTargetRoles] = useState((profile.target_roles || []).join(', '));
-  const [expLevel, setExpLevel] = useState(profile.experience_level || 'Fresher (0 yrs)');
+  const [expLevel, setExpLevel] = useState(profile.experience_level || '');
   const [locations, setLocations] = useState((profile.preferred_locations || []).join(', '));
   const [expectedCtc, setExpectedCtc] = useState(profile.expected_ctc || '');
   const [linkedinUrl, setLinkedinUrl] = useState(profile.linkedin_url || '');
@@ -556,7 +556,7 @@ export default function DashboardClient({
               <label htmlFor="pf-roles">Roles you want, separated by commas</label>
               <input
                 id="pf-roles"
-                placeholder="SDE Intern, Backend Developer"
+                placeholder="Accountant, Sales Manager, Backend Developer"
                 value={targetRoles}
                 onChange={(e) => setTargetRoles(e.target.value)}
               />
@@ -564,10 +564,12 @@ export default function DashboardClient({
             <div className="field">
               <label htmlFor="pf-exp">Experience</label>
               <select id="pf-exp" value={expLevel} onChange={(e) => setExpLevel(e.target.value)}>
-                <option>Fresher (0 yrs)</option>
-                <option>0–1 year</option>
-                <option>1–2 years</option>
-                <option>2+ years</option>
+                {/* A choice saved before the list changed stays as it is */}
+                {[...new Set([expLevel, ...EXPERIENCE_LEVELS])].map((x) => (
+                  <option key={x} value={x}>
+                    {x || 'Choose'}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">
@@ -578,7 +580,7 @@ export default function DashboardClient({
               <label htmlFor="pf-ctc">Expected salary</label>
               <input
                 id="pf-ctc"
-                placeholder="4 to 6 lakh a year"
+                placeholder="6 to 8 lakh a year"
                 value={expectedCtc}
                 onChange={(e) => setExpectedCtc(e.target.value)}
               />
