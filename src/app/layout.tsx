@@ -10,7 +10,7 @@ import Footer from '@/components/Footer';
 import Nav from '@/components/Nav';
 import RevealObserver from '@/components/RevealObserver';
 import SmoothScroll from '@/components/SmoothScroll';
-import { brand, formatInr, planMap } from '@/config/brand';
+import { applicationsOpen, brand, formatInr, mainPlan } from '@/config/brand';
 import { isCareersMode } from '@/config/siteMode';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -27,7 +27,7 @@ export const metadata: Metadata = isCareersMode()
       formatDetection: { telephone: false, date: false, address: false, email: false },
       metadataBase: new URL(brand.url),
       title: {
-        default: `ATS Resume Rewrite in India, ${formatInr(planMap.resume_remake.priceInr)} | Flowmanic`,
+        default: applicationsOpen ? 'Resume, LinkedIn and Matched Jobs in India | Flowmanic' : `ATS Resume Rewrite in India, ${formatInr(mainPlan.priceInr)} | Flowmanic`,
         template: '%s | Flowmanic',
       },
       description: brand.description,

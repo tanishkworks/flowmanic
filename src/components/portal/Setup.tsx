@@ -4,6 +4,8 @@ import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { FulfillmentRow } from '@/lib/supabase/types';
+import { JOBS_PLAN } from '@/config/brand';
+import LinkedIn from './LinkedIn';
 import { post, resumeName, type MissingStep, type PortalData } from './shared';
 import TagInput from './TagInput';
 import type { PortalTools } from './tools';
@@ -15,7 +17,13 @@ const YEARS = [
   [1, '1 year'],
   [1.5, '1 year 6 months'],
   [2, '2 years'],
-  [3, '3 years or more'],
+  [3, '3 years'],
+  [4, '4 years'],
+  [5, '5 years'],
+  [6, '6 years'],
+  [8, '8 years'],
+  [10, '10 years'],
+  [15, '15 years or more'],
 ] as const;
 
 type State = 'done' | 'todo' | 'wait' | 'extra';
@@ -71,7 +79,9 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
       experience_years: f.get('years'),
       excluded_companies: excluded,
       answers: {
+        apply_ok: f.get('applyOk') === 'on',
         notice_period: f.get('notice'),
+        current_ctc: f.get('salaryNow'),
         expected_ctc: f.get('salary'),
         phone: f.get('phone'),
         linkedin: f.get('linkedin'),
@@ -112,7 +122,7 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
           ))}
         </select>
       </div>
-      <TagInput id="st-out" label="Companies to leave out" hint="For example your current employer. We will not contact them." placeholder="Company name" values={excluded} max={50} onChange={setExcluded} />
+      <TagInput id="st-out" label="Companies to leave out" hint="For example your current employer." placeholder="Company name" values={excluded} max={50} onChange={setExcluded} />
 
       <div className="pt-formhead full">
         <h3>Answers that job forms ask for</h3>
@@ -121,6 +131,12 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
       <div className="field">
         <label htmlFor="st-notice">When can you start?</label>
         <input id="st-notice" name="notice" maxLength={80} placeholder="Immediately, or 30 days" defaultValue={c.answers.notice_period} />
+      </div>
+      <div className="field">
+        <label htmlFor="st-now">
+          Salary now <em>(optional)</em>
+        </label>
+        <input id="st-now" name="salaryNow" maxLength={80} placeholder="3.5 lakh a year" defaultValue={c.answers.current_ctc} />
       </div>
       <div className="field">
         <label htmlFor="st-salary">Expected salary</label>
@@ -140,6 +156,20 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
         </label>
         <input id="st-web" name="portfolio" type="url" inputMode="url" maxLength={300} placeholder="github.com/yourname" defaultValue={c.answers.portfolio} />
       </div>
+      {data.isBundle ? (
+        <>
+          <div className="pt-formhead full">
+            <h3>May we apply for you?</h3>
+            <p>
+              A person from our team applies to up to {JOBS_PLAN.applications} openings that fit you. They use your approved resume and only the answers above. We never ask for a password, so posts that need your own account stay on your list for you.
+            </p>
+          </div>
+          <label className="pt-check full">
+            <input type="checkbox" name="applyOk" defaultChecked={!!c.answers.apply_ok} />
+            <span>Yes, Flowmanic may send my resume, contact details and these answers to employers for me. I can take this back here at any time.</span>
+          </label>
+        </>
+      ) : null}
       {error ? (
         <div className="notice-box is-err full" role="alert">
           {error}
@@ -224,7 +254,7 @@ function ResumeStep({ data, userId, files, tools, onDone }: { data: PortalData; 
           </svg>
           <div>
             <strong>{resumeName(c.resume_path)}</strong>
-            <p>This exact file goes with every email.</p>
+            <p>We match jobs to this file.</p>
           </div>
           <a className="btn btn-ghost" href={`/api/campaign/${c.id}/resume`} target="_blank" rel="noopener noreferrer">
             Open my resume<span className="sr-only">, opens in a new tab</span>
@@ -435,6 +465,7 @@ export default function Setup({ data, userId, fulfillment, onDownload, tools }: 
           <GmailStep data={data} tools={tools} />
         </Step> : null}
       </ol>
+      {data.isBundle ? <LinkedIn notes={fulfillment?.audit_notes} /> : null}
       {open !== 'resume' && files ? <div className="pt-files-under">{files}</div> : null}
     </>
   );

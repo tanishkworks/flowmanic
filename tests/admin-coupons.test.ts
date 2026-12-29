@@ -36,7 +36,7 @@ test('bad values are refused', () => {
   assert.match(error({ kind: 'rupees', amount: '450' }), /1 to 449/);
   assert.match(error({ kind: 'both' }), /Choose rupees/);
   assert.match(error({ max_uses: '0' }), /uses/);
-  assert.match(error({ min_order: '600' }), /smallest order/);
+  assert.match(error({ min_order: '1500' }), /smallest order/);
   assert.match(error({ ends: '2026-12-24' }), /passed/);
   assert.match(error({ ends: '2027-02-30' }), /does not exist/);
   assert.match(error({ ends: '2030-01-01' }), /two years/);

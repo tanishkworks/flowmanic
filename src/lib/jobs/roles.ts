@@ -17,12 +17,12 @@ const GROUPS: Record<string, RegExp> = {
   design: /\b(?:ui\/?.?ux|ux\/?.?ui|ux|ui|product design(?:er)?|graphic design(?:er)?|visual design(?:er)?|designer|motion graphics|video editor)\b/,
   marketing: /\b(?:marketing|seo|sem|social media|growth|performance market|brand (?:executive|associate|manager|intern)|campaign|email marketing|ppc|google ads|community (?:manager|associate|executive))\b/,
   content: /\b(?:content|copywriter|copy writer|writer|editor|editorial|technical writ(?:er|ing))\b/,
-  sales: /\b(?:sales|business development|account (?:development|management)|partnerships?|asm|collections?|bde|bda|sdr|bdr|inside sales|pre.?sales|field (?:sales|executive)|tele.?(?:sales|caller|calling|marketing)|relationship (?:manager|executive|officer)|key account|kam|account (?:executive|manager)|lead gen(?:eration)?|edc|qr|soundbox|merchant (?:acquisition|onboarding)|territory|channel (?:sales|executive)|counsell?or|sales advisor)\b/,
+  sales: /\b(?:sales|business development|account (?:development|management)|partnerships?|asm|collections?|bde|bda|sdr|bdr|inside sales|pre.?sales|field (?:sales|executive)|tele.?(?:sales|caller|calling|marketing)|relationship (?:manager|executive|officer)|key accounts?|kam|accounts? manager|account executive|lead gen(?:eration)?|edc|qr|soundbox|merchant (?:acquisition|onboarding)|territory|channel (?:sales|executive)|counsell?or|sales advisor)\b/,
   support: /\b(?:customer (?:support|service|care|success|experience|relationship|service)|technical support|tech support|support (?:engineer|associate|executive|specialist|analyst|representative)|help ?desk|service desk|chat (?:support|process)|voice process|call cent(?:er|re)|bpo|client (?:support|servicing|services)|product support|it support)\b/,
   operations: /\b(?:operations?|ops|back.?office|process (?:associate|executive|analyst)|data entry|fulfil?lment|onboarding|risk ops|payment operations|transaction|kyc|claims (?:associate|processor)|coordinator|admin(?:istrative)? (?:executive|assistant|associate))\b/,
   supplychain: /\b(?:supply chain|logistics|procurement|purchase (?:executive|officer)|sourcing (?:executive|analyst)|warehouse|inventory|dispatch|hub (?:manager|in.?charge))\b/,
   hr: /\b(?:hr|human resources?|recruit(?:er|ment|ing)|talent acquisition|people (?:operations|partner|associate)|payroll)\b/,
-  finance: /\b(?:financ(?:e|ial)|account(?:s|ant|ing)|audit(?:or)?|tax(?:ation)?|accounts (?:payable|receivable)|general ledger|treasury|fund accounting|credit (?:analyst|officer|risk)|investment|equity research|bookkeep(?:er|ing)|billing)\b/,
+  finance: /\b(?:financ(?:e|ial)|account(?:s(?! managers?\b| executives? sales)|ants?|ing)|audit(?:or)?|tax(?:ation)?|accounts (?:payable|receivable)|general ledger|treasury|fund accounting|credit (?:analyst|officer|risk)|investment|equity research|bookkeep(?:er|ing)|billing)\b/,
   hardware: /\b(?:embedded|firmware|vlsi|rtl|hardware|asic|fpga|electronics|physical design)\b/,
   mechanical: /\b(?:mechanical|cad|design engineer|production engineer|manufacturing|maintenance|hvac|quality engineer|automobile)\b/,
   civil: /\b(?:civil|structural|site engineer|quantity survey(?:or|ing)|autocad|bim|geotechnical)\b/,
@@ -70,3 +70,18 @@ export function roleSimilarity(wanted: string, title: string): number {
   return best;
 }
 export const bestRole = (roles: string[], title: string): number => Math.max(0, ...roles.map((r) => roleSimilarity(r, title)));
+
+/** Groups that hold very different work: a nurse and a clinical marketing manager are both healthcare. */
+const WIDE = new Set(['healthcare', 'teaching', 'hospitality', 'mechanical', 'legal', 'operations', 'supplychain']);
+
+/** Whether a title is close enough to be shown without anyone reading the post. In a wide group the words must match too. */
+export function clearlyFits(roles: string[], title: string): boolean {
+  const words = [...tokens(title)];
+  return roles.some((r) => {
+    if (roleSimilarity(r, title) < 0.8) return false;
+    const same = groupsOf(r).filter((g) => groupsOf(title).includes(g));
+    const wanted = [...tokens(r)];
+    if (!same.length || !same.every((g) => WIDE.has(g)) || !wanted.length) return true;
+    return wanted.some((w) => words.some((x) => x.slice(0, 4) === w.slice(0, 4)));
+  });
+}

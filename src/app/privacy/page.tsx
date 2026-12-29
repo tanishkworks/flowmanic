@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { brand } from '@/config/brand';
+import { applicationsOpen, brand } from '@/config/brand';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
@@ -62,7 +62,11 @@ export default function PrivacyPage() {
           </p>
 
           <h2>4. Employers</h2>
-          <p>We do not send your resume or details to employers.</p>
+          <p>
+            {applicationsOpen
+              ? 'We send your resume, contact details and form answers to an employer only when you have allowed us to apply for you in your dashboard. Your dashboard lists each application. If you take the permission back, we stop at once. Without it, we send nothing to employers.'
+              : 'We do not send your resume or details to employers.'}
+          </p>
 
           <h2>5. Who else handles your data</h2>
           <ul style={list}>

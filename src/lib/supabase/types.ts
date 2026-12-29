@@ -79,6 +79,8 @@ export interface AuditNotes {
   summary?: string;
   flaws?: string[];
   rewritten_bullet?: string;
+  linkedin_headline?: string;
+  linkedin_about?: string;
 }
 
 export interface FulfillmentRow {

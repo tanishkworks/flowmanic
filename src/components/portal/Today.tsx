@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { JOBS_PLAN } from '@/config/brand';
 import type { CampaignAnswers } from '@/lib/apply/types';
 import Adzuna from './Adzuna';
 import Empty from './Empty';
@@ -170,6 +171,8 @@ export default function Today({ data, tools, goTo }: { data: PortalData; tools: 
   const [shown, setShown] = useState(PAGE);
   const answered = replies.filter((r) => r.kind === 'reply');
   const unread = answered.filter((r) => !r.read_at);
+  // Typed in by hand, or applied to from the list
+  const byUs = applications.filter((a) => a.via === 'Flowmanic' || a.channel === 'log').length;
 
   const words = [
     ...new Set(
@@ -233,6 +236,19 @@ export default function Today({ data, tools, goTo }: { data: PortalData; tools: 
           <strong>Google has ended our permission to send from your Gmail</strong>
           <span>Allow Gmail again</span>
         </button>
+      ) : null}
+
+      {live && data.isBundle ? (
+        c.answers.apply_ok ? (
+          <p className="notice-box is-blue">
+            We have applied to {byUs} {byUs === 1 ? 'opening' : 'openings'} for you, of up to {JOBS_PLAN.applications}. Want one of these yourself? Apply and press “I applied”, so we do not send it twice.
+          </p>
+        ) : (
+          <button type="button" className="pt-newreply" onClick={() => goTo('setup')}>
+            <strong>We can apply for you, but we need your permission</strong>
+            <span>Open Your jobs in Setup</span>
+          </button>
+        )
       ) : null}
 
       <div className={emailsWaiting ? 'pt-cols pt-cols--two' : 'pt-cols'}>

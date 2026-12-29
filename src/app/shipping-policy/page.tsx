@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { brand } from '@/config/brand';
+import { applicationsOpen, brand, JOBS_PLAN } from '@/config/brand';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/shipping-policy' },
@@ -15,7 +15,7 @@ export default function DeliveryPage() {
           Delivery
         </h1>
         <div className="prose-block">
-          <p>Last updated: 25 December 2026.</p>
+          <p>Last updated: 29 December 2026.</p>
           <p>
             Everything we sell is delivered online, in your dashboard. Nothing is shipped to an address and there is no
             delivery charge.
@@ -24,7 +24,8 @@ export default function DeliveryPage() {
           <h2>How long it takes</h2>
           <ul>
             <li>Free resume check: at once, in your browser.</li>
-            <li>Resume rewrite: within {brand.remakeTurnaroundHours} hours, counted from when your payment is confirmed and we have your resume.</li>
+            <li>Resume rewrite{applicationsOpen ? ', LinkedIn headline and About' : ''}: within {brand.remakeTurnaroundHours} hours, counted from when your payment is confirmed and we have your resume.</li>
+            {applicationsOpen ? <li>Matched jobs: for {JOBS_PLAN.days} days after you approve the resume, up to {JOBS_PLAN.perDay} a day. Some days there are none.</li> : null}
             <li>UPI payments are checked by a person, within {brand.paymentCheckHours} hours. We email you when yours is confirmed.</li>
           </ul>
 

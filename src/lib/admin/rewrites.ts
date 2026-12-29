@@ -119,6 +119,23 @@ export function checkNotes(raw: unknown): Checked<{ flaws: string[]; rewritten_b
   return { value: { flaws, rewritten_bullet } };
 }
 
+/** The most letters LinkedIn takes in each place. */
+export const LINKEDIN = { headline: 220, about: 2600 } as const;
+
+export function checkLinkedIn(raw: unknown): Checked<{ linkedin_headline: string; linkedin_about: string }> {
+  const n = (raw && typeof raw === 'object' ? raw : {}) as { headline?: unknown; about?: unknown };
+  if (typeof n.headline !== 'string' || typeof n.about !== 'string') return { problem: 'The LinkedIn text did not arrive in full. Reload the page and try again.' };
+  const linkedin_headline = n.headline.trim();
+  const linkedin_about = n.about.trim();
+  if (linkedin_headline.length > LINKEDIN.headline) return { problem: `LinkedIn takes up to ${LINKEDIN.headline} letters in the headline. Make it shorter.` };
+  if (linkedin_about.length > LINKEDIN.about) return { problem: `LinkedIn takes up to ${LINKEDIN.about} letters in About. Make it shorter.` };
+  return { value: { linkedin_headline, linkedin_about } };
+}
+
+/** The plan with LinkedIn is finished only when both texts are written. */
+export const needsLinkedIn = (f: Pick<FulfillmentRow, 'service_type' | 'audit_notes'>): boolean =>
+  f.service_type === 'interview_bundle' && !(f.audit_notes?.linkedin_headline && f.audit_notes.linkedin_about);
+
 export function checkSheetLink(raw: unknown): Checked<string | null> {
   const s = typeof raw === 'string' ? raw.trim() : '';
   if (!s) return { value: null };

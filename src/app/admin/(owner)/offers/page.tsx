@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import OfferForm from '@/components/admin/OfferForm';
 import OfferSwitch from '@/components/admin/OfferSwitch';
 import s from '@/components/admin/offers.module.css';
-import { formatInr, isPlanOpen, planMap, plans } from '@/config/brand';
+import { formatInr, isPlanOpen, LAUNCH, mainPlan, plans } from '@/config/brand';
 import { couponState, priceWith, underHalf, type CouponRow, type CouponState } from '@/lib/admin/coupons';
 import { ordersOpen } from '@/config/siteMode';
 import { requireOwner } from '@/lib/admin/owner';
+import { launchPrice } from '@/lib/payments/launch';
 import type { PlanRow } from '@/lib/supabase/types';
 
 export const metadata: Metadata = { title: 'Offers' };
@@ -26,19 +27,22 @@ const worth = (c: CouponRow) => {
 
 export default async function OffersPage() {
   const { admin } = await requireOwner();
-  const [couponRead, planRead] = await Promise.all([
+  const [couponRead, planRead, launch] = await Promise.all([
     admin.from('coupons').select('*', { count: 'exact' }).order('created_at', { ascending: false }).limit(LATEST),
     admin.from('plans').select('slug, price_inr, is_active'),
+    launchPrice(admin),
   ]);
   const coupons = (couponRead.data ?? []) as CouponRow[];
   const inDb = new Map(((planRead.data ?? []) as Pick<PlanRow, 'slug' | 'price_inr' | 'is_active'>[]).map((p) => [p.slug, p]));
 
-  // Checkout charges the database price, and the price in the code only when the plan has no row
-  const table = plans.map((p) => {
+  // The main plan costs what the number of paid orders says. For the others, checkout charges the database price, and the price in the code only when the plan has no row
+  const table = plans.filter((p) => p.slug !== 'auto_apply_400').map((p) => {
     const row = inDb.get(p.slug);
-    return { ...p, row, charged: row?.price_inr ?? p.priceInr, why: !isPlanOpen(p) ? 'Not opened yet' : p.priceInr > 0 && !ordersOpen ? 'The shop is not open yet' : row && !row.is_active ? 'Turned off in the database' : '' };
+    const counted = p.slug === LAUNCH.plan;
+    const now = counted && launch ? launch.price : p.priceInr;
+    return { ...p, row, counted, priceInr: now, charged: counted ? now : (row?.price_inr ?? p.priceInr), why: !isPlanOpen(p) ? 'Not opened yet' : p.priceInr > 0 && !ordersOpen ? 'The shop is not open yet' : row && !row.is_active ? 'Turned off in the database' : '' };
   });
-  const rewrite = table.find((p) => p.slug === 'resume_remake')!;
+  const rewrite = table.find((p) => p.slug === mainPlan.slug)!;
   const priced = table.filter((p) => p.charged > 0 && (p === rewrite || !p.why)).map((p) => ({ name: p.name, price: p.charged }));
 
   return (
@@ -66,7 +70,7 @@ export default async function OffersPage() {
                 <thead>
                   <tr>
                     <th scope="col">Code</th>
-                    <th scope="col">{planMap.resume_remake.name} costs</th>
+                    <th scope="col">{mainPlan.name} costs</th>
                     <th scope="col">Used</th>
                     <th scope="col">Ends</th>
                     <th scope="col">State</th>
@@ -143,7 +147,8 @@ export default async function OffersPage() {
                     <td data-label="On the site">{formatInr(p.priceInr)}</td>
                     <td data-label="Charged">
                       <span>{formatInr(p.charged)}</span>
-                      {!p.row && <small>Not in the database, so the price on the site is used</small>}
+                      {p.counted && <small>{launch ? `${LAUNCH.buyers - launch.left} of the first ${LAUNCH.buyers} buyers so far, then ${formatInr(LAUNCH.after)}` : 'The buyers could not be counted, so nobody can order it now'}</small>}
+                      {!p.row && !p.counted && <small>Not in the database, so the price on the site is used</small>}
                       {p.charged !== p.priceInr && (
                         <div>
                           <span className="status-pill is-err">Prices do not match</span>

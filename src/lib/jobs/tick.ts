@@ -1,11 +1,14 @@
 import { AiAnswerError, AiUnavailableError, createAsk, isAiConfigured, type AiUsage, type Ask } from '../ai/client';
 import { ANSWER_BATCH, customerBlock, SCORE_BATCH, scoreJobs, givenAnswers, writeAnswers, writeEmail, type Customer, type JobText } from '../ai/write';
+import { companyEmailsOpen, JOBS_PLAN } from '../../config/brand';
+import { alertTeam } from '../alerts';
 import type { Campaign } from '../apply/types';
 import { createAdminSupabase } from '../supabase/server';
 import { allBoards } from './boards';
 import { addTurns, closeStale, must, readDetails, refreshBoards, setTurn, takeTurn, type Db } from './ingest';
-import { istDate, type PoolJob } from './match';
-import { Plan, type SeenMatch } from './plan';
+import { istDate, ruleReason, ruleScore, type PoolJob } from './match';
+import { clearlyFits } from './roles';
+import { LINKS_PER_DAY_ALONE, Plan, type SeenMatch } from './plan';
 import type { Board, Fetch } from './sources';
 
 export const MIN_SCORE = 65;
@@ -32,6 +35,8 @@ export interface TickOptions {
   /** null = AI is not set up */
   ask: Ask | null;
   boards: Board[];
+  /** Whether jobs with an address may become emails. Follows the switch in brand.ts when left out. */
+  emails?: boolean;
   now?: Date;
   budgetMs?: number;
   /** Tests only: work on these campaigns, and leave everyone else's rows alone */
@@ -67,8 +72,7 @@ export async function runTick(o: TickOptions): Promise<TickResult> {
   };
   const matching = async () => {
     if (!o.ask) {
-      res.notes.push('ANTHROPIC_API_KEY is not set, so no jobs were matched and no emails were written.');
-      return;
+      res.notes.push('ANTHROPIC_API_KEY is not set, so jobs were matched by role, city and years only and no emails were written.');
     }
     await matchCampaigns(o, o.ask, end, res);
   };
@@ -76,7 +80,7 @@ export async function runTick(o: TickOptions): Promise<TickResult> {
   return res;
 }
 
-async function matchCampaigns(o: TickOptions, ask: Ask, end: number, res: TickResult): Promise<void> {
+async function matchCampaigns(o: TickOptions, ask: Ask | null, end: number, res: TickResult): Promise<void> {
   const { db } = o;
   let q = db.from('campaigns').select('*').in('status', ['running', 'setup']).not('resume_approved_at', 'is', null).not('resume_text', 'is', null).limit(1000);
   if (o.onlyCampaigns) q = q.in('id', o.onlyCampaigns);
@@ -98,7 +102,7 @@ async function matchCampaigns(o: TickOptions, ask: Ask, end: number, res: TickRe
         if (!(await takeTurn(db, '_campaign', c.id, new Date(now.getTime() - TURN_MS), now))) continue;
         let idle = false;
         try {
-          idle = await workOn(db, ask, c, getPool, end, o.now ?? new Date(), res);
+          idle = await workOn(db, ask, c, getPool, end, o.now ?? new Date(), res, o.emails ?? companyEmailsOpen);
         } catch (e) {
           if (e instanceof AiUnavailableError) stop = true;
           if (!res.notes.includes((e as Error).message)) res.notes.push((e as Error).message);
@@ -119,13 +123,13 @@ async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data
   }
 }
 
-const readPool = (db: Db, maxYears: number) =>
+export const readPool = (db: Db, maxYears: number) =>
   readAll<PoolJob>((a, b) => db.from('jobs').select(POOL_FIELDS).eq('closed', false).neq('description', '').or(`min_years.is.null,min_years.lte.${maxYears + 0.5}`).order('id').range(a, b), 'read jobs').then((rows) =>
     rows.map((j) => ({ ...j, min_years: j.min_years === null ? null : Number(j.min_years), max_years: j.max_years === null ? null : Number(j.max_years) })),
   );
 
 /** Fills one campaign up to its limits. Returns true when there is nothing more to do for now. */
-async function workOn(db: Db, ask: Ask, c: Campaign, getPool: () => Promise<PoolJob[]>, end: number, now: Date, res: TickResult): Promise<boolean> {
+async function workOn(db: Db, ask: Ask | null, c: Campaign, getPool: () => Promise<PoolJob[]>, end: number, now: Date, res: TickResult, emailing: boolean): Promise<boolean> {
   c = { ...c, experience_years: Number(c.experience_years) };
   const profile = must(await db.from('profiles').select('full_name').eq('id', c.user_id).maybeSingle(), 'read profile');
   const who: Customer = { name: String(profile?.full_name ?? '').trim(), roles: c.roles, locations: c.locations, experienceYears: c.experience_years, answers: c.answers ?? {}, resume: c.resume_text! };
@@ -138,13 +142,15 @@ async function workOn(db: Db, ask: Ask, c: Campaign, getPool: () => Promise<Pool
   if (dead.length) must(await db.from('job_matches').update({ status: 'skipped', error: 'This job closed before we could apply.' }).in('id', dead.map((d) => d.id)).in('status', ['found', 'ready']), 'skip closed jobs');
 
   // First finish what an earlier run started
-  await writeFound(db, ask, c, who, shared, now, left, timeout, res);
+  if (ask) await writeFound(db, ask, c, who, shared, now, left, timeout, res);
 
   const matches = await readAll<SeenMatch>((a, b) => db.from('job_matches').select('id, job_id, company_key, channel, status, to_email, shown_on, created_at, sent_at').eq('campaign_id', c.id).order('id').range(a, b), 'read matches');
+  if (await endPlan(db, c, matches, now)) return true;
   if (matches.filter((m) => m.status !== 'skipped' && m.status !== 'failed').length >= c.target) return true;
-  // Without Gmail nothing can be emailed, so those jobs are shown as links when they have a page
+  if (!ask) return matchByRules(db, c, matches, getPool, now, res);
+  // Without Gmail, or before emailing companies is open, nothing can be emailed, so those jobs are shown as links when they have a page
   const gmail = must(await db.from('gmail_connections').select('user_id').eq('user_id', c.user_id).eq('status', 'active').limit(1), 'read Gmail status') ?? [];
-  const pool = gmail.length ? await getPool() : (await getPool()).filter((j) => j.apply_url).map((j) => ({ ...j, apply_email: null }));
+  const pool = emailing && gmail.length ? await getPool() : (await getPool()).filter((j) => j.apply_url).map((j) => ({ ...j, apply_email: null }));
   const emails = [...new Set(pool.flatMap((j) => (j.apply_email ? [j.apply_email.toLowerCase()] : [])))];
   const blocked = new Set<string>();
   for (let i = 0; i < emails.length; i += 100) for (const r of must(await db.from('do_not_email').select('email').in('email', emails.slice(i, i + 100)), 'read do-not-email list') ?? []) blocked.add(r.email as string);
@@ -190,6 +196,39 @@ async function workOn(db: Db, ask: Ask, c: Campaign, getPool: () => Promise<Pool
     if (added) await writeFound(db, ask, c, who, shared, now, left, timeout, res);
   }
   return false;
+}
+
+/** Links only, chosen by title, place and years. A few each day, so there is something new for most of the plan. */
+async function matchByRules(db: Db, c: Campaign, matches: SeenMatch[], getPool: () => Promise<PoolJob[]>, now: Date, res: TickResult): Promise<boolean> {
+  // Today's list is full, so the jobs need not be read again
+  if (matches.filter((m) => m.shown_on === istDate(now)).length >= LINKS_PER_DAY_ALONE) return true;
+  const pool = (await getPool()).filter((j) => j.apply_url && clearlyFits(c.roles, j.title)).map((j) => ({ ...j, apply_email: null }));
+  const plan = new Plan(c, matches, pool, new Set(), now, LINKS_PER_DAY_ALONE);
+  for (const job of plan.shortlist(pool, LINKS_PER_DAY_ALONE * 3)) {
+    if (plan.channelFor(job) !== 'link') continue;
+    const ins = await db.from('job_matches').insert({
+      campaign_id: c.id, user_id: c.user_id, job_id: job.id, company_key: job.company_key, channel: 'link', status: 'ready',
+      score: ruleScore(c, job, now), reason: ruleReason(c, job), answers: givenAnswers(c.answers ?? {}), shown_on: plan.today,
+    });
+    // 23505: another run added it first
+    if (ins.error && ins.error.code !== '23505') throw new Error(`save match: ${ins.error.message}`);
+    plan.add(job, 'link');
+    if (!ins.error) res.matched++;
+  }
+  return true;
+}
+
+/** The plan runs for 30 days from its first list. A customer who got too few jobs is owed a second rewrite, so the team hears about it. */
+async function endPlan(db: Db, c: Campaign, matches: SeenMatch[], now: Date): Promise<boolean> {
+  const shown = matches.flatMap((m) => (m.channel === 'link' && m.shown_on ? [m.shown_on] : [])).sort();
+  // Nothing found yet: the days run from the approval of the resume, or the plan would never end
+  const first = shown[0] ?? (c.resume_approved_at ? istDate(new Date(c.resume_approved_at)) : null);
+  if (!first || Date.parse(istDate(now)) - Date.parse(first) < JOBS_PLAN.days * 86_400_000) return false;
+  const ended = must(await db.from('campaigns').update({ status: 'done' }).eq('id', c.id).in('status', ['running', 'setup']).select('id'), 'end plan') as unknown[] | null;
+  if (ended?.length && shown.length < JOBS_PLAN.promisedJobs) {
+    await alertTeam(`A customer is owed a second rewrite`, [`We found ${shown.length} matched jobs in ${JOBS_PLAN.days} days, under the ${JOBS_PLAN.promisedJobs} we promise.`, `Plan: ${c.id.slice(0, 8)}, for ${c.roles.join(', ')}.`, 'Email them and ask which role the second rewrite should be for.']);
+  }
+  return true;
 }
 
 type FoundRow = { id: string; channel: 'email' | 'link'; jobs: JobText };

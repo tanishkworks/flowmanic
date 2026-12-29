@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { brand } from '@/config/brand';
+import { applicationsOpen, brand, JOBS_PLAN } from '@/config/brand';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/refund-policy' },
@@ -16,7 +16,7 @@ export default function RefundPolicyPage() {
           Refunds and cancellation
         </h1>
         <div className="prose-block">
-          <p>Last updated: 24 December 2026. To ask for a refund, email {mail} with your order ID.</p>
+          <p>Last updated: 29 December 2026. To ask for a refund, email {mail} with your order ID.</p>
 
           <h2>1. Full refund within 24 hours</h2>
           <p>
@@ -24,12 +24,19 @@ export default function RefundPolicyPage() {
             started once we begin rewriting your resume.
           </p>
 
-          <h2>2. Resume rewrite</h2>
+          <h2>2. {applicationsOpen ? 'Resume and LinkedIn' : 'Resume rewrite'}</h2>
           <p>
-            If we never deliver the rewrite, you get its fee back. After we start, we do not refund a change of mind.
+            If we never deliver the rewrite, you get your money back. After we start, we do not refund a change of mind.
             One round of changes is included. Send us what
             you want changed within 7 days of delivery.
           </p>
+
+          {applicationsOpen ? (
+            <p>
+              If we list fewer than {JOBS_PLAN.promisedJobs} matched jobs in your {JOBS_PLAN.days} days, you get a second
+              rewrite free, for another role if you like. That is instead of a refund.
+            </p>
+          ) : null}
 
           <h2>3. No refund for missing interviews</h2>
           <p>Employers decide who they call. We do not refund a fee because interviews or a job offer did not follow.</p>

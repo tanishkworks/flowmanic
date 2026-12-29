@@ -81,11 +81,14 @@ export const refundedEmail = (o: ClosedOrder) =>
     ],
   ] as const;
 
-export const readyEmail = () =>
+export const readyEmail = (withJobs = false) =>
   [
-    'Your new resume is ready',
+    withJobs ? 'Your new resume and LinkedIn text are ready' : 'Your new resume is ready',
     [
-      `Your rewritten resume is in your dashboard: ${dashboard}`,
+      withJobs
+        ? `Your rewritten resume and your new LinkedIn headline and About are in your dashboard, under Setup: ${dashboard}?tab=setup`
+        : `Your rewritten resume is in your dashboard: ${dashboard}`,
+      ...(withJobs ? ['', 'Next: open the resume, check it and approve it there. Your 30 days of matched jobs start after that.'] : []),
       '',
       'Read every line before you use it. If something is wrong or missing, tell us within 7 days and we will change it once, free.',
     ],

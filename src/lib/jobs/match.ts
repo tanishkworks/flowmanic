@@ -22,6 +22,16 @@ export function yearsFit(job: Pick<Job, 'min_years' | 'max_years'>, y: number): 
   return job.max_years === null || y <= job.max_years + 1;
 }
 
+/** Why a job is on the list, from the same facts the rules used. */
+export function ruleReason(w: Wants, job: PoolJob): string {
+  const role = w.roles.reduce((a, b) => (bestRole([b], job.title) > bestRole([a], job.title) ? b : a));
+  const place = placeFits(job.location, job.remote, w.locations, w.remote_ok);
+  const where = place === 'remote' ? 'Remote' : place === 'city' ? 'In a city you chose' : 'Somewhere in India';
+  const { min_years: min, max_years: max } = job;
+  const years = min === null ? 'The post does not clearly say how many years it wants, so check that first' : max !== null && max > min ? `Asks for ${min} to ${max} years` : min ? `Asks for ${min} or more years` : 'Open to freshers';
+  return `Close to ${role}. ${where}. ${years}.`;
+}
+
 /** 0 to 100, or null when a rule says no. Decides only who gets looked at by the AI, and in which order. */
 export function ruleScore(w: Wants, job: PoolJob, now = new Date()): number | null {
   if (!w.roles.length || (!job.apply_email && !job.apply_url)) return null;

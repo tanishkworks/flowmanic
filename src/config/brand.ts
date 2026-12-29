@@ -6,11 +6,9 @@ export interface PlanConfig {
   shortName: string;
   badge?: string;
   priceInr: number;
-  originalPriceInr?: number;
   turnaround: string;
   tagline: string;
   ctaLabel: string;
-  featured?: boolean;
   applicationsTarget: number;
   features: string[];
   checkoutUrl?: string;
@@ -29,7 +27,7 @@ export const brand = {
   tagline: 'Resumes that hiring software can read',
   shortTagline: 'We rewrite your resume so hiring software can read it.',
   description:
-    'We rewrite your resume so hiring software can read it. For any job in India, whether it is your first or your tenth, ₹499. Start with the free check: your file is never uploaded.',
+    'We rewrite your resume so hiring software can read it. For any job or internship in India, whether it is your first or your tenth. Start with the free check: your file is never uploaded.',
   supportEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@flowmanic.tech',
   /** Empty until NEXT_PUBLIC_SUPPORT_WHATSAPP is set. WhatsApp buttons stay hidden while empty. */
   supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '',
@@ -63,11 +61,21 @@ export const brand = {
 } as const;
 
 /**
- * Whether the plans that include sending applications can be bought.
- * They show as "opening soon" until NEXT_PUBLIC_APPLICATIONS_OPEN=true. Turn it on once every step in the README's "Going live" list is done.
- * The server checks this too, so nobody can pay for them early.
+ * Whether the plan with matched jobs is on sale. Until NEXT_PUBLIC_APPLICATIONS_OPEN=true it shows as "Opening soon"
+ * and the resume rewrite is sold. Once it is open, it is the only plan, and the rewrite alone can no longer be bought.
+ * The server checks this too, so nobody can pay early.
  */
 export const applicationsOpen = process.env.NEXT_PUBLIC_APPLICATIONS_OPEN === 'true';
+
+/** Emailing companies for a customer is a separate step from selling matched jobs. Only the server reads this. */
+export const companyEmailsOpen = applicationsOpen && process.env.COMPANY_EMAILS_OPEN === 'true';
+
+/** The main plan costs `price` for the first `buyers` paid orders, and `after` for everyone later. lib/payments/launch.ts counts them. */
+export const LAUNCH = { plan: 'interview_bundle', price: 999, buyers: 50, after: 1499 } as const;
+
+/** Matched jobs run for this many days. Fewer than `promisedJobs` in that time, and a second rewrite is free.
+ * `applications` is the most we send by hand for one customer. The team can send 40 to 50 a day in all, so weeklySlotCap must fit it. */
+export const JOBS_PLAN = { days: 30, perDay: 10, promisedJobs: 10, applications: 20 } as const;
 
 export const plans: PlanConfig[] = [
   {
@@ -94,7 +102,6 @@ export const plans: PlanConfig[] = [
     turnaround: 'Within 48 hours of your payment being confirmed',
     tagline: 'Every line rewritten for the job you want.',
     ctaLabel: 'Get my resume rewritten',
-    featured: true,
     applicationsTarget: 0,
     features: [
       'One clean column that hiring software can read',
@@ -105,6 +112,7 @@ export const plans: PlanConfig[] = [
     ],
     checkoutUrl: process.env.NEXT_PUBLIC_CHECKOUT_URL_REMAKE || undefined,
   },
+  // No longer sold. Kept so that old orders still show their name.
   {
     slug: 'auto_apply_400',
     name: 'Matched jobs',
@@ -114,34 +122,32 @@ export const plans: PlanConfig[] = [
     tagline: 'We find the open jobs that fit you.',
     ctaLabel: 'Find my jobs',
     applicationsTarget: 100,
-    features: [
-      'Open jobs from company career pages, matched on role, city and experience',
-      'A daily list of links with your answers ready to copy',
-      'Every application in one dashboard',
-    ],
-    checkoutUrl: process.env.NEXT_PUBLIC_CHECKOUT_URL_AUTO_APPLY || undefined,
+    features: [],
   },
   {
     slug: 'interview_bundle',
-    name: 'Rewrite and matched jobs',
-    shortName: 'Both together',
-    priceInr: 599,
-    originalPriceInr: 698,
-    turnaround: 'Rewrite in 48 hours, then 30 days of jobs',
-    tagline: 'Your resume first, then the jobs that fit it.',
-    ctaLabel: 'Get both',
-    applicationsTarget: 100,
+    name: 'Resume, LinkedIn and jobs',
+    shortName: 'Resume, LinkedIn, jobs',
+    priceInr: LAUNCH.price,
+    turnaround: 'Resume and LinkedIn in 48 hours, then 30 days of jobs',
+    tagline: 'We rewrite your resume and LinkedIn, find openings that fit, and apply for you.',
+    ctaLabel: 'Get started',
+    applicationsTarget: JOBS_PLAN.days * JOBS_PLAN.perDay,
     features: [
-      'Everything in the resume rewrite',
-      'Everything in the matched jobs plan',
-      'The search starts after you approve the resume',
+      'Resume: every line rewritten for the job you want, as Word and PDF',
+      'LinkedIn: a new headline and About section to paste in',
+      'Jobs: 30 days of openings from company career pages, matched on role, city and experience',
+      `We apply for you: a person sends up to ${JOBS_PLAN.applications} applications, for jobs or internships, with your permission`,
+      `Fewer than ${JOBS_PLAN.promisedJobs} matched jobs in those 30 days? A second rewrite is free`,
+      'One round of changes within 7 days',
     ],
     checkoutUrl: process.env.NEXT_PUBLIC_CHECKOUT_URL_BUNDLE || undefined,
   },
 ];
 
 export function isPlanOpen(plan: PlanConfig): boolean {
-  return plan.applicationsTarget === 0 || applicationsOpen;
+  if (plan.slug === 'free_audit') return true;
+  return plan.slug === (applicationsOpen ? 'interview_bundle' : 'resume_remake');
 }
 
 export const planMap: Record<PlanSlug, PlanConfig> = {
@@ -150,6 +156,9 @@ export const planMap: Record<PlanSlug, PlanConfig> = {
   auto_apply_400: plans[2],
   interview_bundle: plans[3],
 };
+
+/** The one paid plan on sale. */
+export const mainPlan = planMap[applicationsOpen ? 'interview_bundle' : 'resume_remake'];
 
 export function formatInr(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;
@@ -165,7 +174,7 @@ export function whatsappUrl(message: string, phone?: string): string {
 }
 
 /** The choices for years of experience, at checkout and in the dashboard. Matching uses the first number of each. */
-export const EXPERIENCE_LEVELS = ['Fresher (0 yrs)', '0–1 year', '1–2 years', '3–5 years', '6–9 years', '10+ years'] as const;
+export const EXPERIENCE_LEVELS = ['Student or fresher (0 yrs)', '0–1 year', '1–2 years', '3–5 years', '6–9 years', '10+ years'] as const;
 
 /** Made-up rows that show what the tracker looks like. The homepage labels them as a sample. */
 export const trackerPreviewRows = [
@@ -179,7 +188,11 @@ export const trackerPreviewRows = [
 export const careersFaqs = [
   {
     q: 'Is this only for freshers?',
-    a: 'No. We rewrite resumes for a first job, a job change, a return to work after a break and senior roles. What we ask you changes with your experience: projects and internships if you are starting out, results and the size of what you ran if you are not.',
+    a: 'No. We rewrite resumes for an internship, a first job, a job change, a return to work after a break and senior roles. What we ask you changes with your experience: projects and internships if you are starting out, results and the size of what you ran if you are not.',
+  },
+  {
+    q: 'I want an internship. Can you help?',
+    a: `Yes. We rewrite your resume for the internship you want, from your studies, projects and anything you have built or run.${applicationsOpen ? ' We can apply for you too. The career pages we read have few internships at any time, so expect a short list.' : ''}`,
   },
   {
     q: 'What is an ATS?',
@@ -190,20 +203,20 @@ export const careersFaqs = [
     a: 'If you know which job posts to compare against and will check every line it writes, ChatGPT may be enough. We do that work for you: we rewrite each line for your role, fix the layout, test that the PDF reads correctly, and send you files you can edit.',
   },
   {
-    q: 'How will the matched jobs plan work?',
-    a: 'It is not open yet. You choose roles and cities. We search company career pages for open jobs that fit, and your dashboard gives you each link with your answers ready. You press Apply.',
+    q: applicationsOpen ? 'How do the matched jobs work?' : 'How will the matched jobs work?',
+    a: `${applicationsOpen ? '' : 'This part is not open yet. '}You choose roles and cities. We search company career pages for open jobs that fit, and your dashboard shows them for ${JOBS_PLAN.days} days. With your permission, a person from our team applies to up to ${JOBS_PLAN.applications} of the best ones for you. You can apply to the rest yourself.`,
   },
   {
     q: 'Do you need my LinkedIn or Naukri password?',
-    a: 'No, and please never share it with anyone. On job sites you apply yourself, using the links and answers we prepare.',
+    a: 'No, and please never share it with anyone. If a job post needs your own account, you apply to that one yourself.',
   },
   {
     q: 'How will I know what I applied to?',
-    a: 'When job matching opens, your dashboard will list each application with the company, job title, date and status.',
+    a: `${applicationsOpen ? 'Your dashboard lists' : 'When job matching opens, your dashboard will list'} each application with the company, job title, date and status.`,
   },
   {
     q: 'How many jobs will you find?',
-    a: 'It depends on your role, city and experience, so we do not promise a number. Many roles have only a few dozen open jobs at your level at one time. We would rather show you fewer than fill the list with jobs that do not fit.',
+    a: 'It depends on your role, city and experience, so we do not promise a number. Many roles have only a few dozen open jobs at your level at one time. We have the most for tech, sales, finance and support work in the big cities, and few or none for teaching, nursing and small towns.',
   },
   {
     q: 'Do you guarantee interviews or a job?',
