@@ -13,9 +13,12 @@ export const MAX_PER_COMPANY_DAY = 5;
 /** The same employer is emailed at most once in this many days */
 export const EMAIL_GAP_DAYS = 14;
 
-/** A person with y years fits a job that asks for up to half a year more. Unknown years are left to the AI. */
+/**
+ * A person with y years fits a job that asks for up to half a year more, and for at least a third of what they have,
+ * so someone with nine years is not shown a job for one. A job that names no years passes.
+ */
 export function yearsFit(job: Pick<Job, 'min_years' | 'max_years'>, y: number): boolean {
-  if (job.min_years !== null && job.min_years > y + 0.5) return false;
+  if (job.min_years !== null && (job.min_years > y + 0.5 || (y >= 3 && job.min_years < y / 3))) return false;
   return job.max_years === null || y <= job.max_years + 1;
 }
 

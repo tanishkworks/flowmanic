@@ -4,7 +4,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'ATS Score Above 90 but No Interview Calls? Read This',
   description:
-    'A high ATS score comes from the website that gave it to you, not from the company you applied to. What to check instead if you are a fresher in India.',
+    'A high ATS score comes from the website that gave it to you, not from the company you applied to. What to check instead when nobody calls you back.',
   alternates: { canonical: '/guides/high-ats-score-no-interview-calls' },
 };
 
@@ -28,9 +28,9 @@ export default function Page() {
           Take one post you applied to. Underline each skill it asks for. Now find each one in your resume. If the post
           says “MS Excel” and you wrote “computer skills”, change it. If you don&rsquo;t have the skill, leave it out.
         </p>
-        <h2>3. Did you apply for jobs that take freshers?</h2>
+        <h2>3. Did you apply for jobs at your level?</h2>
         <p>
-          Check the experience line in your last 20 applications. If most say two years or more, no resume will fix that.
+          Check the experience line in your last 20 applications. If most ask for more years than you have, no resume will fix that.
           Rewriting won&rsquo;t help you here, ours included.
         </p>
         <h2>4. Do your lines say what you did?</h2>

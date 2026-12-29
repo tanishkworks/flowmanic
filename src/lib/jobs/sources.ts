@@ -45,8 +45,8 @@ export type Fetch = typeof fetch;
 export const USER_AGENT = 'JobFeedReader/1.0';
 const MAX_BYTES = 40_000_000;
 const MAX_DESCRIPTION = 8000;
-/** Jobs that ask for more than this are not stored: the product is for people with 0 to 2 years. */
-export const MAX_MIN_YEARS = 5;
+/** Jobs that ask for more years than this are not stored. */
+export const MAX_MIN_YEARS = 15;
 
 export class FeedError extends Error {
   constructor(message: string, readonly status = 0) {
@@ -251,7 +251,7 @@ const recruitee: Adapter = async (b, f) => {
   return { jobs: rows(boardKey(b), raw), complete: true };
 };
 
-export const ADZUNA_SEARCHES = ['fresher', 'trainee', 'intern', 'junior developer', 'data analyst', 'digital marketing', 'business development executive', 'customer support', 'operations executive'];
+export const ADZUNA_SEARCHES = ['fresher', 'trainee', 'software engineer', 'senior engineer', 'accountant', 'sales manager', 'data analyst', 'digital marketing', 'business development executive', 'customer support', 'operations executive'];
 
 /**
  * https://developer.adzuna.com/docs/search and /docs/terms_of_service.
