@@ -24,7 +24,7 @@ const agencyMetadata: Metadata = {
 export const metadata: Metadata = isCareersMode()
   ? {
       title: 'About us',
-      description: `What ${brand.name} does for freshers in India, how it works and what it will not do.`,
+      description: `What ${brand.name} does for people looking for a job in India, how it works and what it will not do.`,
       alternates: { canonical: '/about' },
     }
   : agencyMetadata;
@@ -38,7 +38,7 @@ function CareersAbout() {
         </h1>
         <div className="prose-block">
           <p>
-            {brand.name} rewrites resumes for people in India with 0 to 2 years of experience, so hiring software can read
+            {brand.name} rewrites resumes for people in India, from a first job to a senior one, so hiring software can read
             the file and it says what you did. We are not a recruiter or a placement agency. Later we plan to add a list
             of open jobs that fit your resume; that part is not open.
           </p>

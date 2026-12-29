@@ -29,7 +29,7 @@ export const brand = {
   tagline: 'Resumes that hiring software can read',
   shortTagline: 'We rewrite your resume so hiring software can read it.',
   description:
-    'We rewrite your resume so hiring software can read it. For freshers in India, ₹499. Start with the free check: no account, no upload.',
+    'We rewrite your resume so hiring software can read it. For any job in India, whether it is your first or your tenth, ₹499. Start with the free check: no account, no upload.',
   supportEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@flowmanic.tech',
   /** Empty until NEXT_PUBLIC_SUPPORT_WHATSAPP is set. WhatsApp buttons stay hidden while empty. */
   supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '',
@@ -56,8 +56,9 @@ export const brand = {
     'flowmanic.tech',
     'ATS resume remake India',
     'free ATS resume audit',
-    'fresher resume rewrite',
-    '0-2 year job search India',
+    'resume rewrite India',
+    'resume writing service India',
+    'resume for experienced professionals India',
   ],
 } as const;
 
@@ -163,16 +164,23 @@ export function whatsappUrl(message: string, phone?: string): string {
   return `https://wa.me/${withCountry}?text=${encodeURIComponent(message)}`;
 }
 
+/** The choices for years of experience, at checkout and in the dashboard. Matching uses the first number of each. */
+export const EXPERIENCE_LEVELS = ['Fresher (0 yrs)', '0–1 year', '1–2 years', '3–5 years', '6–9 years', '10+ years'] as const;
+
 /** Made-up rows that show what the tracker looks like. The homepage labels them as a sample. */
 export const trackerPreviewRows = [
-  { company: 'FinLedger', role: 'Software Engineer Intern', platform: 'Email', date: '18 Dec', status: 'interview' },
-  { company: 'StackMint Labs', role: 'Backend Developer, 0–1 year', platform: 'Email', date: '18 Dec', status: 'applied' },
-  { company: 'ClearLedger', role: 'Frontend Developer, React', platform: 'Link', date: '17 Dec', status: 'applied' },
+  { company: 'FinLedger', role: 'Senior Software Engineer', platform: 'Email', date: '18 Dec', status: 'interview' },
+  { company: 'StackMint Labs', role: 'Accounts Manager', platform: 'Email', date: '18 Dec', status: 'applied' },
+  { company: 'ClearLedger', role: 'Sales Lead, West India', platform: 'Link', date: '17 Dec', status: 'applied' },
   { company: 'MetricPulse', role: 'Data Analyst, fresher', platform: 'Email', date: '17 Dec', status: 'applied' },
-  { company: 'Parcelwala', role: 'Product Operations Trainee', platform: 'Link', date: '16 Dec', status: 'applied' },
+  { company: 'Parcelwala', role: 'Operations Manager', platform: 'Link', date: '16 Dec', status: 'applied' },
 ] as const;
 
 export const careersFaqs = [
+  {
+    q: 'Is this only for freshers?',
+    a: 'No. We rewrite resumes for a first job, a job change, a return to work after a break and senior roles. What we ask you changes with your experience: projects and internships if you are starting out, results and the size of what you ran if you are not.',
+  },
   {
     q: 'What is an ATS?',
     a: 'Applicant tracking software. Many companies use it to store and search the resumes they receive. If it cannot read your layout, or your resume never uses the words in the job post, you are harder to find.',
@@ -195,7 +203,7 @@ export const careersFaqs = [
   },
   {
     q: 'How many jobs will you find?',
-    a: 'It depends on your role, city and experience, so we do not promise a number. Many roles have only a few dozen open jobs for freshers at one time. We would rather show you fewer than fill the list with jobs that do not fit.',
+    a: 'It depends on your role, city and experience, so we do not promise a number. Many roles have only a few dozen open jobs at your level at one time. We would rather show you fewer than fill the list with jobs that do not fit.',
   },
   {
     q: 'Do you guarantee interviews or a job?',
