@@ -203,10 +203,11 @@ export function fromSettings(env: Env, { googleSignIn }: Switches): Service[] {
       link: { label: 'Open Anthropic', href: 'https://platform.claude.com/settings/keys' },
     }),
     service({
-      id: 'cron', group: 'later', name: 'Automatic runs', needs: ['CRON_SECRET'],
+      id: 'cron', group: 'later', name: 'Automatic runs', live: !dbMissing.length && Boolean(val(env, 'VERCEL')),
       effect: 'Starts the job search and the sending on a timer. Without it, nothing runs by itself.',
-      detail: 'The password is in. The timer itself runs in Supabase, so look there to see its last run.',
-      link: { label: 'Open the timer', href: `${SUPABASE}/integrations/cron/overview` },
+      state: val(env, 'VERCEL') ? 'set' : 'unknown',
+      detail: val(env, 'VERCEL') ? 'Vercel starts the job search every hour.' : 'This copy of the site does not run on Vercel, so nothing starts by itself.',
+      link: { label: 'Open the timer', href: `${VERCEL}/settings/cron-jobs` },
     }),
     service({
       id: 'sources', group: 'later', name: 'Job sources',
@@ -374,6 +375,18 @@ async function whyTelegramRefused(io: Io, sent: Answer): Promise<string> {
   return `Telegram refused it. Open ${bot} in Telegram, press Start, send it "hi", and send this test again. If it is still refused, this page will show your chat number.`;
 }
 
+/** The job search marks each job board when it reads it, and reads every board again after 8 hours. */
+async function checkRuns(io: Io): Promise<Found> {
+  const { url, secret } = supabaseKeys(io.env);
+  const a = await ask(io, `${url}/rest/v1/jobs?select=last_seen_at&source=eq._board&order=last_seen_at.desc&limit=1`, { apikey: secret, Authorization: `Bearer ${secret}` });
+  if (!isOk(a) || !Array.isArray(a.body)) return noAnswer('The database', a);
+  const last = Date.parse(a.body[0]?.last_seen_at ?? '');
+  if (!(last > 0)) return { state: 'set', detail: 'Vercel starts the job search every hour, but it has not run yet.' };
+  const hours = Math.floor((Date.now() - last) / 3_600_000);
+  if (hours >= 12) return { state: 'problem', detail: `The job search last ran ${hours} hours ago. It should run every hour, so look at the timer in Vercel.` };
+  return { state: 'working', detail: 'Vercel starts the job search every hour, and it ran in the last 12 hours.' };
+}
+
 async function checkAnthropic(io: Io): Promise<Found> {
   const a = await ask(io, 'https://api.anthropic.com/v1/models?limit=1', {
     'x-api-key': val(io.env, 'ANTHROPIC_API_KEY'),
@@ -400,6 +413,7 @@ export async function checkConnections(env: Env, switches: Switches, fetchFn: ty
     google: () => checkGoogle(io, switches),
     telegram: () => checkTelegram(io),
     ai: () => checkAnthropic(io),
+    cron: () => checkRuns(io),
   };
   return Promise.all(
     services.map(async (s) => {

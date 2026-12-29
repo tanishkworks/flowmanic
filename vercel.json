@@ -25,6 +25,20 @@
           "type": "schedule/v1beta"
         }
       ]
+    },
+    "src/app/api/cron/jobs/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "src/app/api/cron/send/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "schedules": {
@@ -39,6 +53,14 @@
     "nightly-backup": {
       "schedule": "30 20 * * *",
       "function": "api/cron/backup"
+    },
+    "find-jobs": {
+      "schedule": "20 * * * *",
+      "function": "api/cron/jobs"
+    },
+    "send-applications": {
+      "schedule": "*/10 4-13 * * 1-5",
+      "function": "api/cron/send"
     }
   }
 }

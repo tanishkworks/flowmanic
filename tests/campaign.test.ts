@@ -239,7 +239,7 @@ describe('admin', () => {
     assert.equal(writes().length, 0);
   });
   it('says which settings are missing and never shows a value', () => {
-    const s = lib.systemStatus({ CRON_SECRET: 'very-secret-value', JOB_BOARDS: 'lever:acme', GOOGLE_CLIENT_ID: 'id-value' });
+    const s = lib.systemStatus({ VERCEL: 'very-secret-value', JOB_BOARDS: 'lever:acme', GOOGLE_CLIENT_ID: 'id-value' });
     assert.ok(s.find((x) => x.name === 'Automatic runs')!.ready);
     assert.deepEqual(s[0].settings, ['GOOGLE_CLIENT_SECRET', 'GMAIL_TOKEN_KEY']);
     assert.doesNotMatch(JSON.stringify(s), /very-secret-value|id-value|lever:acme/);

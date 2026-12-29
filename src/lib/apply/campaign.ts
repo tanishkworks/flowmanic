@@ -786,7 +786,7 @@ export function systemStatus(env: Record<string, string | undefined> = process.e
   });
   return [
     check('Customer Gmail sign-in', 'Customers are not offered Gmail, so jobs that take applications by email are not sent. Job links still work.', ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GMAIL_TOKEN_KEY']),
-    check('Automatic runs', 'Nothing runs by itself: no job search, no matching and no sending.', ['CRON_SECRET']),
+    check('Automatic runs', 'Nothing runs by itself: no job search, no matching and no sending.', [], has('VERCEL')),
     check('AI writing and matching', 'Jobs are not matched and emails are not written.', ['ANTHROPIC_API_KEY']),
     check('Replies in the portal', 'Replies go to the customer’s inbox only and are not shown in the portal.', ['INBOUND_REPLY_DOMAIN', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET']),
     check('Site address', 'Links in emails may point to the wrong place.', ['NEXT_PUBLIC_SITE_URL']),

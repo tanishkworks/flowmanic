@@ -23,7 +23,7 @@ const full: Env = {
   SLACK_WEBHOOK_URL: 'https://slack.example.test/zqleak',
   DISCORD_WEBHOOK_URL: 'https://discord.example.test/zqleak',
   ANTHROPIC_API_KEY: 'zqleak-ai',
-  CRON_SECRET: 'zqleak-cron',
+  VERCEL: '1',
   JOB_BOARDS: 'zqleak broken',
 };
 
@@ -35,6 +35,7 @@ const good: Record<string, Reply> = {
   'api.resend.com/domains': { status: 200, body: { data: [{ name: 'mail.example.test', status: 'verified' }] } },
   'api.razorpay.com': { status: 200, body: { items: [] } },
   'api.telegram.org': { status: 200, body: { ok: true } },
+  '/rest/v1/jobs': { status: 200, body: [{ last_seen_at: new Date().toISOString() }] },
   'api.anthropic.com': { status: 200, body: { data: [] } },
 };
 /** Answers from a list, and remembers what was asked. Nothing leaves this computer. */
@@ -56,8 +57,8 @@ const run = async (env: Env, replies?: Record<string, Reply>, switches = off) =>
 
 test('everything answers: working only where a check proved it', async () => {
   const get = await run(full);
-  for (const id of ['vercel', 'supabase', 'resend', 'alert_email', 'razorpay', 'ai']) assert.equal(get(id).state, 'working', id);
-  for (const id of ['telegram', 'slack', 'discord', 'cron', 'google']) assert.equal(get(id).state, 'set', id);
+  for (const id of ['vercel', 'supabase', 'resend', 'alert_email', 'razorpay', 'ai', 'cron']) assert.equal(get(id).state, 'working', id);
+  for (const id of ['telegram', 'slack', 'discord', 'google']) assert.equal(get(id).state, 'set', id);
   for (const id of ['upi', 'mailbox']) assert.equal(get(id).state, 'unknown', id);
   assert.match(get('vercel').detail, /Version a64f6ab\./);
 });
@@ -205,4 +206,12 @@ test('a refused Telegram alert says what to do and shows the right chat number',
   assert.match(await say(wrote, { TELEGRAM_CHAT_ID: '42' }), /number is right/);
   assert.match(await say({ status: 200, body: { ok: true, result: [] } }), /press Start/);
   assert.match(await say({ status: 409, body: { ok: false } }), /new bot only for Flowmanic/);
+});
+
+test('automatic runs: working only after a recent run', async () => {
+  const state = async (body: unknown, env: Env = {}) => (await run({ ...full, ...env }, { '/rest/v1/jobs': { status: 200, body } }))('cron').state;
+  assert.equal(await state([]), 'set');
+  assert.equal(await state([{ last_seen_at: new Date(0).toISOString() }]), 'set');
+  assert.equal(await state([{ last_seen_at: new Date(Date.now() - 20 * 3_600_000).toISOString() }]), 'problem');
+  assert.equal(await state([], { VERCEL: '' }), 'unknown');
 });
