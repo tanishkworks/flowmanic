@@ -4,6 +4,7 @@ import { uploadProblem } from '@/lib/supabase/upload-problem';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { FulfillmentRow } from '@/lib/supabase/types';
+import LinkedIn from './LinkedIn';
 import { post, resumeName, type MissingStep, type PortalData } from './shared';
 import TagInput from './TagInput';
 import type { PortalTools } from './tools';
@@ -15,7 +16,13 @@ const YEARS = [
   [1, '1 year'],
   [1.5, '1 year 6 months'],
   [2, '2 years'],
-  [3, '3 years or more'],
+  [3, '3 years'],
+  [4, '4 years'],
+  [5, '5 years'],
+  [6, '6 years'],
+  [8, '8 years'],
+  [10, '10 years'],
+  [15, '15 years or more'],
 ] as const;
 
 type State = 'done' | 'todo' | 'wait' | 'extra';
@@ -112,7 +119,7 @@ function JobsForm({ data, tools, onSaved }: { data: PortalData; tools: PortalToo
           ))}
         </select>
       </div>
-      <TagInput id="st-out" label="Companies to leave out" hint="For example your current employer. We will not contact them." placeholder="Company name" values={excluded} max={50} onChange={setExcluded} />
+      <TagInput id="st-out" label="Companies to leave out" hint="For example your current employer." placeholder="Company name" values={excluded} max={50} onChange={setExcluded} />
 
       <div className="pt-formhead full">
         <h3>Answers that job forms ask for</h3>
@@ -224,7 +231,7 @@ function ResumeStep({ data, userId, files, tools, onDone }: { data: PortalData; 
           </svg>
           <div>
             <strong>{resumeName(c.resume_path)}</strong>
-            <p>This exact file goes with every email.</p>
+            <p>We match jobs to this file.</p>
           </div>
           <a className="btn btn-ghost" href={`/api/campaign/${c.id}/resume`} target="_blank" rel="noopener noreferrer">
             Open my resume<span className="sr-only">, opens in a new tab</span>
@@ -435,6 +442,7 @@ export default function Setup({ data, userId, fulfillment, onDownload, tools }: 
           <GmailStep data={data} tools={tools} />
         </Step> : null}
       </ol>
+      {data.isBundle ? <LinkedIn notes={fulfillment?.audit_notes} /> : null}
       {open !== 'resume' && files ? <div className="pt-files-under">{files}</div> : null}
     </>
   );

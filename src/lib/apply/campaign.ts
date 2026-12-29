@@ -787,9 +787,9 @@ export function systemStatus(env: Record<string, string | undefined> = process.e
   return [
     check('Customer Gmail sign-in', 'Customers are not offered Gmail, so jobs that take applications by email are not sent. Job links still work.', ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GMAIL_TOKEN_KEY']),
     check('Automatic runs', 'Nothing runs by itself: no job search, no matching and no sending.', [], has('VERCEL')),
-    check('AI writing and matching', 'Jobs are not matched and emails are not written.', ['ANTHROPIC_API_KEY']),
+    check('AI writing and matching', 'Jobs are matched by title, city and years only, up to 10 a day, and no emails are written.', ['ANTHROPIC_API_KEY']),
     check('Replies in the portal', 'Replies go to the customer’s inbox only and are not shown in the portal.', ['INBOUND_REPLY_DOMAIN', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET']),
     check('Site address', 'Links in emails may point to the wrong place.', ['NEXT_PUBLIC_SITE_URL']),
-    check('Applying plans on sale', 'The plans that include applying show as opening soon.', ['NEXT_PUBLIC_APPLICATIONS_OPEN'], env.NEXT_PUBLIC_APPLICATIONS_OPEN === 'true'),
+    check('Matched jobs on sale', 'The plan with matched jobs shows as opening soon.', ['NEXT_PUBLIC_APPLICATIONS_OPEN'], env.NEXT_PUBLIC_APPLICATIONS_OPEN === 'true'),
   ];
 }

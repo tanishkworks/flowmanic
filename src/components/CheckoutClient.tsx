@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import JobFit from '@/components/JobFit';
 import { uploadProblem } from '@/lib/supabase/upload-problem';
-import { applicationsOpen, brand, EXPERIENCE_LEVELS, formatInr, isPlanOpen, planMap, type PlanConfig } from '@/config/brand';
+import { brand, EXPERIENCE_LEVELS, formatInr, isPlanOpen, LAUNCH, mainPlan, type PlanConfig } from '@/config/brand';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -36,7 +37,8 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 interface CheckoutClientProps {
   plan: PlanConfig;
   remainingSlots: number;
-  slotCap: number;
+  /** Places left at the first price. Null for a plan with one price. */
+  launchLeft: number | null;
   paymentsOpen: boolean;
   /** No more rewrites can be promised in time right now. */
   full: boolean;
@@ -44,7 +46,7 @@ interface CheckoutClientProps {
   resume?: { orderId: string; checkout: CreateCheckoutSessionResult; /** The reference we could not find. */ rejected?: string; /** Why this order cannot be paid now. */ noNewPayment?: 'full' | 'offer' } | null;
 }
 
-export default function CheckoutClient({ plan, remainingSlots, slotCap, paymentsOpen, full, resume }: CheckoutClientProps) {
+export default function CheckoutClient({ plan, remainingSlots, launchLeft, paymentsOpen, full, resume }: CheckoutClientProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -329,20 +331,6 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           </div>
         </div>
 
-        {/* Dedicated Post-Purchase Upsell for Resume Remake buyers */}
-        {plan.slug === 'resume_remake' && applicationsOpen ? (
-          <div className="upsell-banner">
-            <div>
-              <h3>Add matched jobs for {formatInr(planMap.auto_apply_400.priceInr)}</h3>
-              <p>
-                Once you approve your new resume, we find open jobs that fit it and get your answers ready.
-              </p>
-            </div>
-            <Link className="btn btn-black" href="/checkout/auto_apply_400">
-              Add matched jobs
-            </Link>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -377,15 +365,15 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
           <div className="notice-box is-blue">
             {openingSoon ? (
               <>
-                This plan is not open yet, so you cannot pay for it.{' '}
+                This plan is not on sale, so you cannot pay for it.{' '}
                 {configured && paymentsOpen ? (
-                  <Link href="/checkout/resume_remake" style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                    See the rewrite, {formatInr(planMap.resume_remake.priceInr)}
+                  <Link href={`/checkout/${mainPlan.slug}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                    See {mainPlan.name}
                   </Link>
                 ) : null}
               </>
             ) : soldOut && configured && paymentsOpen
-              ? 'All application slots for this week are taken. New slots open as the week moves on.'
+              ? 'We are full this week. Places open again as the week moves on.'
               : full && configured && paymentsOpen
                 ? 'We are full right now. We take a few resumes at a time so that each one arrives when we said. Please come back in a day or two. The free check is open.'
               : 'Checkout is not open yet. Please check back soon.'}
@@ -475,6 +463,8 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
               />
             </div>
 
+            {plan.applicationsTarget > 0 ? <JobFit role={targetRole} places={locations} level={experienceLevel} /> : null}
+
             <div className="field full">
               <label htmlFor="co-file">
                 Your resume <em>(optional, you can add it later in your dashboard)</em>
@@ -519,7 +509,7 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
                   'We are full right now, so please do not pay today. This order stays in your dashboard, and you can pay in a day or two.'
                 ) : (
                   <>
-                    The offer code on this order was valid for one day, so please do not pay this one.{' '}
+                    The price on this order was valid for one day, so please do not pay this one.{' '}
                     <a href={`/checkout/${plan.slug}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
                       Start a new order
                     </a>
@@ -607,18 +597,12 @@ export default function CheckoutClient({ plan, remainingSlots, slotCap, payments
       <aside className="panel-box">
         <h3>{plan.name}</h3>
         <div className="price-amt" style={{ marginBottom: 16 }}>
-          <strong>{formatInr(plan.priceInr)}</strong>
-          {plan.originalPriceInr ? (
-            <span className="price-strike">{formatInr(plan.originalPriceInr)}</span>
-          ) : null}
+          <strong>{formatInr(checkoutInfo?.upi?.amountInr ?? plan.priceInr)}</strong>
         </div>
-        {plan.applicationsTarget > 0 && !openingSoon ? (
-          <div style={{ marginBottom: 18 }}>
-            <span className="slot-bar">
-              <span className="dot" aria-hidden="true" />
-              {remainingSlots} / {slotCap} slots left this week
-            </span>
-          </div>
+        {launchLeft && !checkoutInfo ? (
+          <p style={{ marginBottom: 18 }}>
+            For the first {LAUNCH.buyers} buyers, then {formatInr(LAUNCH.after)}. {launchLeft} {launchLeft === 1 ? 'place' : 'places'} left.
+          </p>
         ) : null}
         <ul className="features">
           {plan.features.map((f) => (

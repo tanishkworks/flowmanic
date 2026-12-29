@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { brand, isPlanOpen, planMap } from '@/config/brand';
+import { brand, isPlanOpen, LAUNCH, planMap } from '@/config/brand';
 import { isCustomerFile } from '@/lib/admin/rewrites';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { launchPrice } from '@/lib/payments/launch';
 import { couponUses, orderIdFor, placedOrder, placeOrder, rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     }
 
     if (!isPlanOpen(planMap[planSlug])) {
-      return NextResponse.json({ error: 'Applications are not open yet. The resume rewrite is available now.' }, { status: 409 });
+      return NextResponse.json({ error: 'This plan is not on sale. The prices are on our home page.' }, { status: 409 });
     }
 
     // Authoritative price lookup from Supabase `plans` table (NEVER trust price from client)
@@ -96,8 +97,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'This plan is currently unavailable.' }, { status: 400 });
     }
 
-    let authoritativeAmount = planRow?.price_inr ?? fallbackPlan.priceInr;
-    const planName = planRow?.name ?? fallbackPlan.name;
+    // The main plan costs what the number of paid orders says, whatever the row holds
+    const launch = planSlug === LAUNCH.plan ? await launchPrice(admin) : undefined;
+    if (launch === null) {
+      return NextResponse.json({ error: 'We could not work out the price just now. No order was made. Please try again in a minute.' }, { status: 503 });
+    }
+    let authoritativeAmount = launch?.price ?? planRow?.price_inr ?? fallbackPlan.priceInr;
+    const planName = launch ? fallbackPlan.name : (planRow?.name ?? fallbackPlan.name);
     const hostedCheckoutUrl = planRow?.checkout_url ?? fallbackPlan.checkoutUrl ?? null;
 
     const open = checkoutFor(user.email, hostedCheckoutUrl);

@@ -6,11 +6,12 @@ import PageHero from '@/components/PageHero';
 import { Differentiators, FaqGrid, Pains, SectionHead, SystemRows } from '@/components/Sections';
 import Stack from '@/components/Stack';
 import StatementFill from '@/components/StatementFill';
-import { brand, careersFaqs } from '@/config/brand';
+import { applicationsOpen, brand, careersFaqs } from '@/config/brand';
 import { isCareersMode } from '@/config/siteMode';
 import { isCheckoutOpen } from '@/lib/payments/adapter';
-import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { launchPrice } from '@/lib/payments/launch';
 import { getSystems } from '@/lib/repo';
+import { createAdminSupabase } from '@/lib/supabase/server';
 
 export const revalidate = 60;
 
@@ -29,10 +30,10 @@ const faqJsonLd = {
 
 export default async function HomePage() {
   if (isCareersMode()) {
-    const slots = await getRemainingWeeklySlots();
+    const launch = applicationsOpen ? await launchPrice(createAdminSupabase()) : null;
     return (
       <>
-        <CareersHome remainingSlots={slots.remaining} slotCap={slots.cap} checkoutOpen={isCheckoutOpen()} />
+        <CareersHome checkoutOpen={isCheckoutOpen()} launch={launch} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       </>
     );

@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fileProblem, includesApplying, isRewrite, MIME, STATUS_TEXT, uploadPath, UPLOADS, type FileKind, type UploadKind } from '@/lib/admin/rewrites';
 import type { FulfillmentRow } from '@/lib/supabase/types';
 import RewriteApplying from './RewriteApplying';
+import RewriteLinkedIn from './RewriteLinkedIn';
 import { Result, useSave } from './RewriteSave';
 import type { Job } from './RewriteTypes';
 import s from './rewrites.module.css';
@@ -357,6 +358,12 @@ export default function RewriteJob({ job: loaded }: { job: Job }) {
               {!rewrite || job.has.report ? <Upload job={job} kind="report" /> : null}
             </div>
           </Step>
+          {job.plan === 'interview_bundle' ? (
+            <Step title="LinkedIn headline and About">
+              <p>Write both from their resume. They copy them into LinkedIn themselves. You can finish only when both are saved.</p>
+              <RewriteLinkedIn job={job} />
+            </Step>
+          ) : null}
           <Step title={rewrite ? '4. Finish' : '4. Mark as finished'}>
             {rewrite ? <Finish job={job} dirty={dirty} onDone={() => setJustDone(true)} /> : <p>{job.group === 'finished' ? 'This check is finished.' : 'Set the status at the top to Finished. No email goes out for a free check, so tell the customer yourself.'}</p>}
           </Step>

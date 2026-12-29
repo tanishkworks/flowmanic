@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Applications from '@/components/portal/Applications';
+import LinkedIn from '@/components/portal/LinkedIn';
 import Reads from '@/components/portal/Reads';
 import Replies from '@/components/portal/Replies';
 import Setup from '@/components/portal/Setup';
@@ -11,7 +12,7 @@ import { fmtDate, type PortalApplication, type PortalData } from '@/components/p
 import Today from '@/components/portal/Today';
 import { usePortalTools } from '@/components/portal/tools';
 import { uploadProblem } from '@/lib/supabase/upload-problem';
-import { brand, EXPERIENCE_LEVELS, formatInr, isPlanOpen, planMap } from '@/config/brand';
+import { brand, EXPERIENCE_LEVELS, formatInr, mainPlan, planMap } from '@/config/brand';
 import { needsResume } from '@/lib/admin/rewrites';
 import { createClient } from '@/lib/supabase/client';
 import type {
@@ -141,8 +142,6 @@ export default function DashboardClient({
   const [saveErr, setSaveErr] = useState('');
 
   const primaryFulfillment = fulfillments.find((f) => orders.find((o) => o.id === f.order_id)?.status !== 'refunded') || null;
-  const price = (slug: keyof typeof planMap) => formatInr(planMap[slug].priceInr);
-  const applyOpen = isPlanOpen(planMap.auto_apply_400);
   const autoApplyFulfillment =
     fulfillments.find((f) => f.applications_target > 0) || null;
 
@@ -366,28 +365,13 @@ export default function DashboardClient({
         .slice(0, 1)
         .map((o) => (
           <div key={o.id} className="notice-box is-blue">
-            Your {planMap[o.plan_slug]?.name || o.plan_slug} order{isPlanOpen(planMap[o.plan_slug]) ? ` (${formatInr(o.amount_inr)})` : ''} is waiting for payment. Already
+            Your {planMap[o.plan_slug]?.name || o.plan_slug} order ({formatInr(o.amount_inr)}) is waiting for payment. Already
             paid?{' '}
             <Link href={`/checkout/${o.plan_slug}?order=${o.id}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
               Pay or submit your payment proof
             </Link>
           </div>
         ))}
-
-      {/* One-Click Upsell for Resume Remake buyers */}
-      {hasRemake && !hasAutoApply && applyOpen ? (
-        <div className="upsell-banner">
-          <div>
-            <h3>Add matched jobs for {price('auto_apply_400')}</h3>
-            <p>
-              We find open jobs that fit you. Each link is listed here with your answers ready to copy.
-            </p>
-          </div>
-          <Link className="btn btn-black" href="/checkout/auto_apply_400">
-            Add matched jobs
-          </Link>
-        </div>
-      ) : null}
 
       {!portal && tab === 'deliverables' ? (
           <div className="dash-kpis">
@@ -461,8 +445,8 @@ export default function DashboardClient({
                   Check my resume
                 </Link>
                 {!hasRemake && !notFound.length ? (
-                  <Link className="btn btn-ghost" href="/checkout/resume_remake">
-                    Get it rewritten, {price('resume_remake')}
+                  <Link className="btn btn-ghost" href={`/checkout/${mainPlan.slug}`}>
+                    Get it rewritten
                   </Link>
                 ) : null}
               </div>
@@ -523,6 +507,7 @@ export default function DashboardClient({
                     </span>
                   ) : null}
                 </div>
+                <LinkedIn notes={f.audit_notes} />
                 {f.service_type !== 'auto_apply_400' && (f.intake_data?.resume_path || f.delivered_resume_path) ? (
                   <Reads fulfillment={f} open={!portal && i === 0} />
                 ) : null}
@@ -674,18 +659,8 @@ export default function DashboardClient({
 
           <div className="btn-row">
             {!hasRemake && !notFound.length ? (
-              <Link className="btn btn-black" href="/checkout/resume_remake">
-                Get my resume rewritten, {price('resume_remake')}
-              </Link>
-            ) : null}
-            {!hasAutoApply && applyOpen ? (
-              <Link className="btn btn-black" href="/checkout/auto_apply_400">
-                Add matched jobs, {price('auto_apply_400')}
-              </Link>
-            ) : null}
-            {!hasRemake && !hasAutoApply && applyOpen ? (
-              <Link className="btn btn-ghost" href="/checkout/interview_bundle">
-                Get both, {price('interview_bundle')}
+              <Link className="btn btn-black" href={`/checkout/${mainPlan.slug}`}>
+                Get my resume rewritten
               </Link>
             ) : null}
           </div>

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { brand } from '@/config/brand';
+import { brand, LAUNCH } from '@/config/brand';
 import { isTrialOrder } from '@/lib/payments/income';
 import type { FulfillmentRow, IntakeData, OrderRow, PlanSlug } from '@/lib/supabase/types';
 import { logError } from '@/lib/log';
@@ -93,9 +93,9 @@ export async function couponUses(admin: SupabaseClient, code: string, usedCount:
   return usedCount + open.filter((o) => o.status !== 'created' || !offerEnded({ ...o, coupon_code: code }, now)).length;
 }
 
-/** An unpaid order with a discount code can be paid for one day. */
-export const offerEnded = (o: Pick<OrderRow, 'status' | 'created_at' | 'coupon_code'>, now = Date.now()): boolean =>
-  o.status === 'created' && Boolean(o.coupon_code) && Date.parse(o.created_at) <= now - DAY;
+/** An unpaid order with a discount code, or with the price of the first buyers, can be paid for one day. */
+export const offerEnded = (o: Pick<OrderRow, 'status' | 'created_at' | 'coupon_code'> & { plan_slug?: string }, now = Date.now()): boolean =>
+  o.status === 'created' && (Boolean(o.coupon_code) || o.plan_slug === LAUNCH.plan) && Date.parse(o.created_at) <= now - DAY;
 
 export type SubmitResult =
   | { ok: true; /** False when the same details had already arrived. */ fresh: boolean; order: Pick<OrderRow, 'id' | 'plan_slug' | 'amount_inr' | 'payment_reference' | 'payment_proof_path'> }

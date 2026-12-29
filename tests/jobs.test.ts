@@ -5,7 +5,7 @@ import { extractResumeText } from '../src/lib/resume/extract';
 import { allBoards, BUILT_IN_BOARDS, parseBoards } from '../src/lib/jobs/boards';
 import { extractApplyEmail, isUsableApplyAddress } from '../src/lib/jobs/email';
 import { parseCsv, readImport } from '../src/lib/jobs/import';
-import { istDate, isExcluded, ruleScore, type PoolJob, type Wants } from '../src/lib/jobs/match';
+import { istDate, isExcluded, MAX_PER_COMPANY, ruleScore, type PoolJob, type Wants } from '../src/lib/jobs/match';
 import { isIndianPlace, placeFits } from '../src/lib/jobs/places';
 import { EMAIL_BUFFER, LINKS_PER_DAY, Plan, type SeenMatch } from '../src/lib/jobs/plan';
 import { roleSimilarity } from '../src/lib/jobs/roles';
@@ -389,7 +389,7 @@ test('database: fetch, match, write, close, and two runs at once', { skip: dbRea
     if (props.body) return { body: middle };
     return { jobs: blocks.map((_, k) => ({ job: k + 1, why: 'I want this role because it is about working with data and clear reports every day.', experience: 'I made Excel and SQL reports as a data analyst intern at Zed Mart.' })) };
   };
-  const opts = { db, fetch: f, ask, boards: [board], onlyCampaigns: [cid], budgetMs: 40_000 };
+  const opts = { db, fetch: f, ask, boards: [board], onlyCampaigns: [cid], budgetMs: 40_000, emails: true };
 
   // Two runs at the same moment
   const both = await Promise.all([runTick(opts), runTick(opts)]);
@@ -431,4 +431,40 @@ test('database: fetch, match, write, close, and two runs at once', { skip: dbRea
   const csv = `title,company,email,source_note\nClerk,Import ${tag},hr-${tag}@imp.in,Their careers page`;
   assert.deepEqual(await importJobs(db, csv), { added: 1, skipped: [] });
   assert.equal((await importJobs(db, csv)).added, 0);
+});
+
+test('rules alone: only jobs that clearly fit, with the reason in words', async () => {
+  const { fitOf, wantsFrom } = await import('../src/lib/jobs/fit');
+  const { ruleReason } = await import('../src/lib/jobs/match');
+  const w = wantsFrom('Accountant, Finance Manager', 'Pune, Remote', '6–9 years');
+  assert.deepEqual([w.roles, w.locations, w.experience_years], [['Accountant', 'Finance Manager'], ['Pune'], 6]);
+  const job = (id: string, x: object) => ({ id, source: 's', title: 'Senior Accountant', company: `Co ${id}`, company_key: `co${id}`, location: 'Pune, India', remote: false, min_years: 5, max_years: 8, apply_url: 'https://x.io/1', apply_email: null, posted_at: null, created_at: '2026-12-01T00:00:00Z', ...x });
+  const pool = [
+    job('1', {}),
+    job('2', { title: 'Backend Developer' }),
+    job('3', { location: 'Tiruppur, TN, India' }),
+    job('4', { location: 'India', min_years: null, max_years: null }),
+    job('5', { min_years: 0, max_years: 1 }),
+    job('6', { apply_url: null, apply_email: 'hr@x.in' }),
+    ...Array.from({ length: 30 }, (_, i) => job(`7${i}`, { company_key: 'big', title: `Accountant ${i}` })),
+  ] as never[];
+  const fit = fitOf(w, pool);
+  assert.equal(fit.count, 2 + MAX_PER_COMPANY);
+  assert.equal(new Set(fit.examples.map((e) => e.company)).size, fit.examples.length);
+  assert.equal(ruleReason(w, pool[0]), 'Close to Accountant. In a city you chose. Asks for 5 to 8 years.');
+  assert.match(ruleReason(w, pool[3]), /Somewhere in India\. The post does not clearly say/);
+  assert.equal(fitOf(wantsFrom('', 'Pune', 'x'), pool).count, 0);
+});
+
+test('rules alone: a nurse is not offered clinical marketing', async () => {
+  const { clearlyFits } = await import('../src/lib/jobs/roles');
+  for (const [role, title, yes] of [
+    ['Nurse', 'Clinical Marketing Manager', false],
+    ['Nurse', 'Nursing Supervisor', true],
+    ['Teacher', 'SAP Warehouse SME', false],
+    ['Mechanical Engineer', 'D365 SCM Functional, Manufacturing', false],
+    ['Mechanical Engineer', 'Senior Mechanical Design Engineer', true],
+    ['Accountant', 'Internal Audit Manager', true],
+    ['Backend Developer', 'Member of Technical Staff', true],
+  ] as const) assert.equal(clearlyFits([role], title), yes, `${role}: ${title}`);
 });

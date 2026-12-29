@@ -38,6 +38,8 @@ const REGIONS: [string, RegExp, string[]][] = [
   ['tricity', /\btricity\b/i, ['chandigarh', 'mohali', 'panchkula']],
 ];
 const STATES = /\b(?:karnataka|maharashtra|tamil ?n[aā]du|uttar pradesh|haryana|telangana|west bengal|gujarat|kerala|rajasthan|madhya pradesh|andhra pradesh|punjab|odisha|bihar|jharkhand|assam|chhattisgarh|uttarakhand)\b/i;
+/** Words that say nothing about where in the country a job is */
+const NOWHERE = /\b(?:india|ind|in|remote|hybrid|on.?site|office|flexible|multiple|various|several|any|all|pan|anywhere|across|locations?|cit(?:y|ies)|or|and|home|based|work|from|field)\b|[^\p{L}]/giu;
 const OTHER_COUNTRY = /\b(?:pakistan|bangladesh|sri lanka|nepal|usa|united states|u\.s\.|canada|united kingdom|uk|germany|singapore|australia|philippines|mexico|brazil|poland|ireland|new york|indiana|california|ohio)\b/i;
 const CITY_RE = new RegExp(`\\b(?:${CITIES.flatMap(([, a]) => a).sort((a, b) => b.length - a.length).join('|')})\\b`, 'gi');
 const ALIAS = new Map(CITIES.flatMap(([c, a]) => a.map((x): [string, string] => [x, c])));
@@ -80,7 +82,8 @@ export function placeFits(jobLocation: string, jobRemote: boolean, wanted: strin
   }
   if (jobRemote && remoteOk) return 'remote';
   if (anywhere) return 'country';
-  // The post names no city at all ("India"): the customer's city can still be right
-  if (!jobCities.size && !jobRegions.length && !jobRemote && !STATES.test(jobLocation)) return 'country';
+  // The post names no place inside India ("India", "Multiple locations, India"): the customer's city can still be right.
+  // A town we do not know ("Tiruppur, TN, India") is still a town, and not theirs.
+  if (!jobCities.size && !jobRegions.length && !jobRemote && !jobLocation.replace(NOWHERE, '').trim()) return 'country';
   return null;
 }

@@ -113,6 +113,7 @@ export async function loadJob(admin: SupabaseClient, id: string): Promise<Job | 
     notes: intake.notes || null,
     flaws: f.audit_notes?.flaws ?? [],
     bullet: f.audit_notes?.rewritten_bullet ?? '',
+    linkedin: { headline: f.audit_notes?.linkedin_headline ?? '', about: f.audit_notes?.linkedin_about ?? '' },
     has: {
       original: !!pathOf(f, 'original', p?.current_resume_path),
       resume: !!f.delivered_resume_path,

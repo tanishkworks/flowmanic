@@ -187,11 +187,11 @@
 .plan--free::after { content: ''; position: absolute; right: -22px; top: 54px; width: 62px; height: 22px; background: var(--orange); box-shadow: 3px 5px 6px -1px rgba(40, 44, 48, 0.35); transform: rotate(-3deg); }
 .plan--soon { background: #f4f3ef; }
 .plan-row { grid-column: 1 / -1; }
-.plan-later { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
+.plan-later { display: grid; }
 
 @media (max-width: 900px) {
-  .tracker, .sheets, .plan-later, .plan--main { grid-template-columns: minmax(0, 1fr); }
-  .sheets, .plan-later { gap: 30px; }
+  .tracker, .sheets, .plan--main { grid-template-columns: minmax(0, 1fr); }
+  .sheets { gap: 30px; }
   .sheets { margin-top: 84px; }
   .plan { padding: 30px 24px; }
   .plan--main { padding-top: 74px; gap: 28px; }

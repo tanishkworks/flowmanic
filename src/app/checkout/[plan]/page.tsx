@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CheckoutClient from '@/components/CheckoutClient';
-import { brand, planMap, type PlanSlug } from '@/config/brand';
+import { brand, isPlanOpen, LAUNCH, planMap, type PlanSlug } from '@/config/brand';
 import { checkoutFor, getActivePaymentMode, getPaymentAdapter } from '@/lib/payments/adapter';
 import { getRemainingWeeklySlots } from '@/lib/payments/fulfillment';
+import { launchPrice } from '@/lib/payments/launch';
 import { offerEnded, rewritesFull } from '@/lib/payments/orders';
 import { RAZORPAY, RAZORPAY_TEST, saveProviderOrder } from '@/lib/payments/razorpay';
 import type { CreateCheckoutSessionResult } from '@/lib/payments/types';
@@ -112,19 +113,22 @@ export default async function CheckoutPage({
     notFound();
   }
 
-  const plan = planMap[slug as PlanSlug];
+  const base = planMap[slug as PlanSlug];
+  const counted = base.slug === LAUNCH.plan && isPlanOpen(base);
   const supabase = await createServerSupabase();
   // None of these needs another's answer, so the customer waits only for the slowest one
-  const [slots, resume, row, full, auth] = await Promise.all([
+  const [slots, resume, row, full, auth, launch] = await Promise.all([
     getRemainingWeeklySlots(),
-    typeof orderParam === 'string' ? loadUnpaidOrder(orderParam, plan.slug) : null,
-    supabase?.from('plans').select('checkout_url').eq('slug', plan.slug).maybeSingle(),
-    rewritesFull(createAdminSupabase(), plan.slug),
+    typeof orderParam === 'string' ? loadUnpaidOrder(orderParam, base.slug) : null,
+    supabase?.from('plans').select('checkout_url').eq('slug', base.slug).maybeSingle(),
+    rewritesFull(createAdminSupabase(), base.slug),
     supabase?.auth.getUser(),
+    counted ? launchPrice(createAdminSupabase()) : null,
   ]);
+  const plan = launch ? { ...base, priceInr: launch.price } : base;
   const planRow = row?.data;
-  // Without the server key an order cannot be saved, so the page stays closed
-  const paymentsOpen = checkoutFor(auth?.data.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
+  // Without the server key an order cannot be saved, so the page stays closed. The same when today's price is not known.
+  const paymentsOpen = (!counted || launch !== null) && checkoutFor(auth?.data.user?.email, planRow?.checkout_url ?? plan.checkoutUrl) !== null;
 
   return (
     <div className="portal-page">
@@ -138,7 +142,7 @@ export default async function CheckoutPage({
         <CheckoutClient
           plan={plan}
           remainingSlots={slots.remaining}
-          slotCap={slots.cap}
+          launchLeft={launch?.left ?? null}
           paymentsOpen={paymentsOpen}
           full={full}
           resume={resume}

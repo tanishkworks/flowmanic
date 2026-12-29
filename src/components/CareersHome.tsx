@@ -1,36 +1,43 @@
 import Link from 'next/link';
 import SheetTilt from '@/components/SheetTilt';
 import Film from '@/components/film/Film';
-import { applicationsOpen, brand, careersFaqs, formatInr, isPlanOpen, planMap, plans, trackerPreviewRows, type PlanConfig } from '@/config/brand';
+import type { LaunchPrice } from '@/lib/payments/launch';
+import { applicationsOpen, brand, careersFaqs, formatInr, isPlanOpen, LAUNCH, mainPlan, planMap, trackerPreviewRows, type PlanConfig } from '@/config/brand';
 
 /** Where every "check my resume" button on this page goes. */
 const CHECK_HREF = '/resume-check';
 
 interface CareersHomeProps {
-  remainingSlots: number;
-  slotCap: number;
   checkoutOpen: boolean;
+  /** Today's price of the main plan, or null when it has one price or the buyers could not be counted. */
+  launch: LaunchPrice | null;
 }
 
 const STATUS_LABEL: Record<string, string> = { interview: 'Interview', viewed: 'Viewed', applied: 'Applied' };
 
-interface PlanProps {
+interface PlanProps extends CareersHomeProps {
   plan: PlanConfig;
-  checkoutOpen: boolean;
 }
 
-function PlanBuy({ plan, checkoutOpen }: PlanProps) {
+function PlanBuy({ plan, checkoutOpen, launch }: PlanProps) {
   if (!isPlanOpen(plan)) return <p className="soon">Opening soon</p>;
   const free = plan.priceInr === 0;
+  const first = plan.slug === LAUNCH.plan && (!launch || launch.left > 0);
+  const price = plan.slug === LAUNCH.plan && launch ? launch.price : plan.priceInr;
   return (
     <div className="plan-buy">
       <p className="plan-price">
-        <strong>{free ? 'Free' : formatInr(plan.priceInr)}</strong>
-        {plan.originalPriceInr ? <span>{formatInr(plan.originalPriceInr)} if bought separately</span> : null}
+        <strong>{free ? 'Free' : formatInr(price)}</strong>
+        {first ? (
+          <span>
+            For the first {LAUNCH.buyers} buyers, then {formatInr(LAUNCH.after)}.
+            {launch ? ` ${launch.left} ${launch.left === 1 ? 'place' : 'places'} left.` : ''}
+          </span>
+        ) : null}
         <span>{plan.turnaround}</span>
       </p>
       {free || checkoutOpen ? (
-        <Link className={plan.featured ? 'btn btn-black' : 'btn btn-ghost'} href={free ? CHECK_HREF : `/checkout/${plan.slug}`}>
+        <Link className={plan === mainPlan ? 'btn btn-black' : 'btn btn-ghost'} href={free ? CHECK_HREF : `/checkout/${plan.slug}`}>
           {plan.ctaLabel}
         </Link>
       ) : (
@@ -41,11 +48,11 @@ function PlanBuy({ plan, checkoutOpen }: PlanProps) {
 }
 
 /** Each plan is a sheet on the desk. The one we sell first is the big one under the clip. */
-function PlanSheet({ plan, checkoutOpen }: PlanProps) {
-  const kind = plan.featured ? 'main' : plan.applicationsTarget === 0 ? 'free' : 'soon';
+function PlanSheet({ plan, ...rest }: PlanProps) {
+  const kind = plan === mainPlan ? 'main' : plan.applicationsTarget === 0 ? 'free' : 'soon';
   return (
     <li className={`plan plan--${kind}`}>
-      {plan.featured ? <img className="plan-clip" src="/film/clip.webp" alt="" width={380} height={440} loading="lazy" /> : null}
+      {plan === mainPlan ? <img className="plan-clip" src="/film/clip.webp" alt="" width={380} height={440} loading="lazy" /> : null}
       <div className="plan-name">
         <h3>{plan.name}</h3>
         <p>{plan.tagline}</p>
@@ -55,12 +62,12 @@ function PlanSheet({ plan, checkoutOpen }: PlanProps) {
           <li key={f}>{f}</li>
         ))}
       </ul>
-      <PlanBuy plan={plan} checkoutOpen={checkoutOpen} />
+      <PlanBuy plan={plan} {...rest} />
     </li>
   );
 }
 
-export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: CareersHomeProps) {
+export default function CareersHome({ checkoutOpen, launch }: CareersHomeProps) {
   return (
     <div className="home">
       <SheetTilt />
@@ -70,7 +77,7 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
             <h1>We rewrite your resume so hiring software can read it.</h1>
             <p>
               Many companies run resumes through software before a person opens them. Check yours free in a few seconds. If
-              it needs work, we rewrite every line for the job you want, whether it is your first or your tenth, for {formatInr(planMap.resume_remake.priceInr)}.
+              it needs work, we rewrite every line for the job you want, whether it is your first or your tenth{applicationsOpen ? ', and then find open jobs that fit it' : `, for ${formatInr(mainPlan.priceInr)}`}.
               {checkoutOpen ? '' : ' Orders open soon.'}
             </p>
             <div className="btn-row">
@@ -175,21 +182,18 @@ export default function CareersHome({ remainingSlots, slotCap, checkoutOpen }: C
           <h2 className="h2">Prices</h2>
           <p className="lead">
             You pay once. Nothing renews.
-            {applicationsOpen ? ` ${remainingSlots} of ${slotCap} places for job matching are left this week.` : ''}
           </p>
           <ul className="sheets">
-            {[planMap.resume_remake, planMap.free_audit].map((plan) => (
-              <PlanSheet key={plan.slug} plan={plan} checkoutOpen={checkoutOpen} />
+            {[mainPlan, planMap.free_audit].map((plan) => (
+              <PlanSheet key={plan.slug} plan={plan} checkoutOpen={checkoutOpen} launch={launch} />
             ))}
-            <li className="plan-row">
-              <ul className="plan-later">
-                {plans
-                  .filter((plan) => plan.applicationsTarget > 0)
-                  .map((plan) => (
-                    <PlanSheet key={plan.slug} plan={plan} checkoutOpen={checkoutOpen} />
-                  ))}
-              </ul>
-            </li>
+            {applicationsOpen ? null : (
+              <li className="plan-row">
+                <ul className="plan-later">
+                  <PlanSheet plan={planMap.interview_bundle} checkoutOpen={checkoutOpen} launch={launch} />
+                </ul>
+              </li>
+            )}
           </ul>
         </div>
       </section>

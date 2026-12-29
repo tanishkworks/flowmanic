@@ -1,8 +1,11 @@
+import { JOBS_PLAN } from '../../config/brand';
 import type { Campaign, JobMatch } from '../apply/types';
 import { EMAIL_GAP_DAYS, istDate, MAX_PER_COMPANY, MAX_PER_COMPANY_DAY, ruleScore, titleKey, type PoolJob } from './match';
 
 export const EMAIL_BUFFER = 60;
 export const LINKS_PER_DAY = 40;
+/** When the rules choose alone. */
+export const LINKS_PER_DAY_ALONE = JOBS_PLAN.perDay;
 
 export type SeenMatch = Pick<JobMatch, 'id' | 'job_id' | 'company_key' | 'channel' | 'status' | 'to_email' | 'shown_on' | 'created_at' | 'sent_at'>;
 
@@ -19,7 +22,7 @@ export class Plan {
   private perCompany = new Map<string, number>();
   private perCompanyToday = new Map<string, number>();
 
-  constructor(private c: Campaign, matches: SeenMatch[], pool: PoolJob[], private blocked: Set<string>, private now: Date) {
+  constructor(private c: Campaign, matches: SeenMatch[], pool: PoolJob[], private blocked: Set<string>, private now: Date, private perDay = LINKS_PER_DAY) {
     this.today = istDate(now);
     const byId = new Map(pool.map((j) => [j.id, j]));
     for (const m of matches) {
@@ -54,7 +57,7 @@ export class Plan {
     return Math.min(this.room, Math.max(0, EMAIL_BUFFER - this.emailsWaiting));
   }
   get needLinks(): number {
-    return Math.min(this.room, Math.max(0, LINKS_PER_DAY - this.linksToday));
+    return Math.min(this.room, Math.max(0, this.perDay - this.linksToday));
   }
 
   /** How this job may be delivered right now, or null. */

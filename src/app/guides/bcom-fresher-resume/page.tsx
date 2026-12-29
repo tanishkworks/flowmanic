@@ -85,7 +85,7 @@ Class 12, CBSE | 2023
         </ol>
         <p>
           If you can answer those questions yourself, you don&rsquo;t need to pay us. If you&rsquo;d rather we did it, the{' '}
-          <Link href="/#plans">rewrite is ₹499</Link>.
+          <Link href="/#plans">prices are here</Link>.
         </p>
       </article>
     </div>

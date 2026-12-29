@@ -36,6 +36,7 @@ export interface Job {
   notes: string | null;
   flaws: string[];
   bullet: string;
+  linkedin: { headline: string; about: string };
   has: Record<FileKind, boolean>;
   readable: boolean;
   version: string;

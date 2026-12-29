@@ -70,3 +70,18 @@ export function roleSimilarity(wanted: string, title: string): number {
   return best;
 }
 export const bestRole = (roles: string[], title: string): number => Math.max(0, ...roles.map((r) => roleSimilarity(r, title)));
+
+/** Groups that hold very different work: a nurse and a clinical marketing manager are both healthcare. */
+const WIDE = new Set(['healthcare', 'teaching', 'hospitality', 'mechanical', 'legal', 'operations', 'supplychain']);
+
+/** Whether a title is close enough to be shown without anyone reading the post. In a wide group the words must match too. */
+export function clearlyFits(roles: string[], title: string): boolean {
+  const words = [...tokens(title)];
+  return roles.some((r) => {
+    if (roleSimilarity(r, title) < 0.8) return false;
+    const same = groupsOf(r).filter((g) => groupsOf(title).includes(g));
+    const wanted = [...tokens(r)];
+    if (!same.length || !same.every((g) => WIDE.has(g)) || !wanted.length) return true;
+    return wanted.some((w) => words.some((x) => x.slice(0, 4) === w.slice(0, 4)));
+  });
+}
