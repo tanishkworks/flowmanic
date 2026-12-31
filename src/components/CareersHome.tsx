@@ -31,7 +31,6 @@ function PlanBuy({ plan, checkoutOpen, launch }: PlanProps) {
         {first ? (
           <span>
             For the first {LAUNCH.buyers} buyers, then {formatInr(LAUNCH.after)}.
-            {launch ? ` ${launch.left} ${launch.left === 1 ? 'place' : 'places'} left.` : ''}
           </span>
         ) : null}
         <span>{plan.turnaround}</span>

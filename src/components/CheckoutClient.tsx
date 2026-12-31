@@ -37,7 +37,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 interface CheckoutClientProps {
   plan: PlanConfig;
   remainingSlots: number;
-  /** Places left at the first price. Null for a plan with one price. */
+  /** Places left at the first price, used only to know if that price still applies. Not shown. Null for a plan with one price. */
   launchLeft: number | null;
   paymentsOpen: boolean;
   /** No more rewrites can be promised in time right now. */
@@ -601,7 +601,7 @@ export default function CheckoutClient({ plan, remainingSlots, launchLeft, payme
         </div>
         {launchLeft && !checkoutInfo ? (
           <p style={{ marginBottom: 18 }}>
-            For the first {LAUNCH.buyers} buyers, then {formatInr(LAUNCH.after)}. {launchLeft} {launchLeft === 1 ? 'place' : 'places'} left.
+            For the first {LAUNCH.buyers} buyers, then {formatInr(LAUNCH.after)}.
           </p>
         ) : null}
         <ul className="features">
